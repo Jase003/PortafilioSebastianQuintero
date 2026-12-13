@@ -1,5 +1,6 @@
 import { Container } from '@/components/ui/Container'
 import { ProjectCard } from '@/components/ui/ProjectCard'
+import { SectionHeader } from '@/components/ui/SectionHeader'
 import type { Project, ProjectType } from '@/content/types'
 
 export type ProjectFilter = 'todos' | ProjectType
@@ -21,16 +22,15 @@ export function ProjectsView({
 }) {
   return (
     <Container className="py-14">
-      <header className="max-w-2xl">
-        <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">Trabajo</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-          Proyectos
-        </h1>
-        <p className="mt-4 text-base leading-relaxed text-ink-muted">
-          Cada caso documenta el problema, mi rol, las decisiones técnicas y el resultado
-          verificable. Los borradores marcados como pendientes se completan antes de publicar.
-        </p>
-      </header>
+      <SectionHeader
+        eyebrow="Trabajo"
+        title="Proyectos"
+        level="h1"
+        titleClassName="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl"
+        description="Cada caso documenta el problema, mi rol, las decisiones técnicas y el resultado verificable. Los borradores marcados como pendientes se completan antes de publicar."
+        descriptionClassName="mt-4 text-base leading-relaxed text-ink-muted"
+        className="max-w-2xl"
+      />
 
       <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="flex flex-wrap items-center gap-2">

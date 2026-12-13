@@ -1,5 +1,6 @@
 import { ButtonLink } from '@/components/ui/ButtonLink'
 import { Container } from '@/components/ui/Container'
+import { Pill } from '@/components/ui/Pill'
 import type { Profile } from '@/content/types'
 
 const codeLines = [
@@ -82,12 +83,7 @@ export function HeroSection({
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             {stack.map((tech) => (
-              <span
-                key={tech}
-                className="rounded-full border border-line bg-canvas px-2.5 py-1 font-mono text-xs text-ink-muted"
-              >
-                {tech}
-              </span>
+              <Pill key={tech}>{tech}</Pill>
             ))}
           </div>
         </div>
