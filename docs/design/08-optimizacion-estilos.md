@@ -8,6 +8,8 @@
 > **Precedencia.** Este documento **no redefine** identidad visual, color, tipografía, radios, sombras ni microcopy. Manda en todo lo relativo a *cómo se factoriza y se limpia* el CSS y los componentes. En valores visuales sigue mandando `07` (detalle del rediseño) → `01` (base del sistema) → `tokens.json` (valores concretos); en accesibilidad manda `05`. Donde este documento propone una corrección que implicaría píxeles distintos, queda **explícitamente marcada como opcional y sujeta a aprobación** (§7, O-1…O-5). Nada de lo marcado como obligatorio cambia un solo píxel en las 9 rutas × 2 temas.
 
 > **Medición de partida (real, no estimada):** 9 rutas pre-renderizadas · JS inicial **106,92 KB gzip** · CSS **6,6 KB gzip** (un único archivo: `cssCodeSplit: false`) · Lighthouse **1.00**.
+>
+> **Actualización 2026-12-13 (D-35):** la medición reproducible del commit base `a438be9` es **7,07 KB gzip** y la del refactor **6,98 KB**; el techo operativo se fija en **7,0 KB** hasta que el WIP del autor se estabilice. El objetivo de 6,4 KB se mantiene como meta, no como gate del hito.
 
 **Correspondencia con el encargo** (para verificación rápida del `lead`):
 
