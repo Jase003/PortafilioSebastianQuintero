@@ -72,7 +72,7 @@ Copia `.env.example` y rellena los valores. Las variables `VITE_*` son públicas
 
 1. **Frontend:** subir el contenido de `dist/` (incluido `.htaccess`) a `public_html` de Hostinger.
 2. **API:** desplegar `api/` en Vercel con las variables de entorno y el CNAME `api.[DOMINIO]`.
-3. **Base de datos:** aplicar `db/migrations/0001_init.sql` en Neon con `npm run migrate` (requiere `DATABASE_URL`).
+3. **Base de datos:** aplicar `db/migrations/0001_init.sql` en Neon con `npm run db:migrate` (requiere `DATABASE_URL`).
 4. **DNS:** `api.[DOMINIO]` → Vercel; dominio raíz → Hostinger; SPF/DKIM/DMARC para el correo transaccional.
 
 El procedimiento completo, los smoke tests y el rollback están en [`docs/devops/04-release.md`](docs/devops/04-release.md) y [`docs/devops/05-checklist-release.md`](docs/devops/05-checklist-release.md).
