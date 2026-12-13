@@ -23,6 +23,29 @@
   --border-strong: #8E8E93;
   --focus-ring: #880000;
   --overlay-scrim: rgba(0, 0, 0, 0.45);
+
+  /* Rediseño Bento + glass (docs/design/07-bento-glass.md) */
+  --header-height: 4rem;
+  --elevation-control: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --elevation-elevated:
+    0 10px 30px -12px rgba(0, 0, 0, 0.16),
+    0 2px 6px -2px rgba(0, 0, 0, 0.08);
+  --glass-bg: color-mix(in srgb, var(--bg-primary) 84%, transparent);
+  --glass-border: color-mix(in srgb, var(--text-secondary) 80%, transparent);
+  --glass-blur: 12px;
+  --glass-fallback-bg: var(--bg-primary);
+  --glass-fallback-border: var(--border-strong);
+  --duration-fast: 100ms;
+  --duration-base: 150ms;
+  --duration-slow: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --header-height: 4.5rem;
+  }
 }
 
 /* Modo Oscuro Técnico */
@@ -42,6 +65,12 @@
   --border-strong: #6B6B70;
   --focus-ring: #FF4D4D;
   --overlay-scrim: rgba(0, 0, 0, 0.65);
+
+  --elevation-control: 0 1px 2px rgba(10, 10, 10, 0.55);
+  --elevation-elevated:
+    0 16px 40px -12px rgba(10, 10, 10, 0.8),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  --glass-bg: color-mix(in srgb, var(--bg-primary) 88%, transparent);
 }
 
 @theme inline {
@@ -60,7 +89,14 @@
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 
-  --radius-card: 0.25rem;
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --radius-card-lg: 1.25rem;
+  --radius-full: 9999px;
+
+  --shadow-control: var(--elevation-control);
+  --shadow-elevated: var(--elevation-elevated);
+  --color-glassline: var(--glass-border);
 
   --breakpoint-xs: 20rem;
 }
