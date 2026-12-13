@@ -5,11 +5,9 @@ import { Seo } from '@/components/seo/Seo'
 import { ButtonLink } from '@/components/ui/ButtonLink'
 import { Container } from '@/components/ui/Container'
 import { ProjectCard } from '@/components/ui/ProjectCard'
-import { ServiceIcon } from '@/components/ui/ServiceIcon'
 import { profile } from '@/content/profile'
 import { projects, sortedProjects } from '@/content/projects'
 import { getRouteMeta } from '@/content/route-meta'
-import { services } from '@/content/services'
 import { site } from '@/content/site'
 import { siteUrl } from '@/lib/seo'
 
@@ -23,11 +21,35 @@ const codeLines = [
       </>
     ),
   },
-  { content: <>base: &apos;accesibilidad&apos;,</> },
-  { content: <>stack: [&apos;React&apos;, &apos;JS&apos;, &apos;Vite&apos;],</> },
-  { content: <>salida: &apos;SSG&apos;,</> },
+  { content: <>objetivo: &apos;resultados reales&apos;,</> },
+  { content: <>stack: [&apos;React&apos;, &apos;Node.js&apos;, &apos;JS&apos;, &apos;MySQL&apos;],</> },
+  { content: <>creando: &apos;sueños&apos;</> },
   { content: <>{"}"}</> },
 ]
+
+function ArrowLink({ href, label }: { href: string; label: string }) {
+  return (
+    <a
+      href={href}
+      aria-label={`Ir a la sección ${label}`}
+      className="control absolute bottom-6 left-1/2 inline-flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full border border-line-strong bg-canvas text-ink no-underline hover:border-ink"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M12 4v16M5 13l7 7 7-7" />
+      </svg>
+    </a>
+  )
+}
 
 export default function HomePage() {
   const featured = sortedProjects().filter((project) => project.featured)
@@ -48,13 +70,17 @@ export default function HomePage() {
       <Seo title={meta.title} description={meta.description} path={meta.path} />
       <JsonLd data={person} />
 
-      <section className="relative">
+      {/* 01 · Inicio */}
+      <section id="inicio" aria-labelledby="inicio-titulo" className="relative flex min-h-dvh items-center pb-24">
         <Container className="hero-grid grid gap-10 py-16 sm:py-24 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">
             <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">
               {profile.role} · {profile.location}
             </p>
-            <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight text-ink sm:text-6xl">
+            <h1
+              id="inicio-titulo"
+              className="mt-4 max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight text-ink sm:text-6xl"
+            >
               {profile.name}
             </h1>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed text-ink-muted sm:text-xl">
@@ -87,9 +113,9 @@ export default function HomePage() {
                 <span className="h-2 w-2 rounded-full bg-line-strong" />
                 <span className="h-2 w-2 rounded-full bg-line-strong" />
                 <span className="h-2 w-2 rounded-full bg-line-strong" />
-                <span className="ml-2 font-mono text-xs text-ink-muted">enfoque.ts</span>
+                <span className="ml-2 font-mono text-xs text-ink-muted">enfoque.js</span>
               </div>
-              <pre className="overflow-hidden p-4 font-mono text-xs leading-6 text-ink sm:p-6">
+              <pre className="overflow-hidden whitespace-pre-wrap break-words p-4 font-mono text-xs leading-6 text-ink sm:p-6">
                 {codeLines.map((line, index) => (
                   <span key={index} className="block">
                     {line.content}
@@ -98,7 +124,7 @@ export default function HomePage() {
               </pre>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              {['React', 'TypeScript', 'Vite'].map((tech) => (
+              {['React', 'Node.js', 'JS', 'MySQL'].map((tech) => (
                 <span
                   key={tech}
                   className="rounded-full border border-line bg-canvas px-2.5 py-1 font-mono text-xs text-ink-muted"
@@ -109,13 +135,22 @@ export default function HomePage() {
             </div>
           </div>
         </Container>
+        <ArrowLink href="#experiencia" label="Experiencia" />
       </section>
 
-      <section aria-labelledby="enfoque">
-        <Container className="py-14">
-          <h2 id="enfoque" className="text-2xl font-semibold tracking-tight text-ink">
-            Cómo trabajo
+      {/* 02 · Experiencia */}
+      <section
+        id="experiencia"
+        aria-labelledby="experiencia-titulo"
+        className="relative flex min-h-dvh items-center border-t border-line pb-24"
+      >
+        <Container className="py-16 sm:py-24">
+          <h2 id="experiencia-titulo" className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+            Experiencia
           </h2>
+          <p className="mt-2 max-w-2xl text-sm text-ink-muted">
+            Cómo trabajo y qué puedes esperar de un proyecto conmigo.
+          </p>
           <ol className="mt-8 grid list-none gap-5 p-0 md:grid-cols-2 lg:grid-cols-12" role="list">
             {profile.approach.map((item, index) => (
               <li
@@ -135,13 +170,19 @@ export default function HomePage() {
             ))}
           </ol>
         </Container>
+        <ArrowLink href="#proyectos" label="Proyectos" />
       </section>
 
-      <section aria-labelledby="proyectos-destacados">
-        <Container className="py-14">
+      {/* 03 · Proyectos */}
+      <section
+        id="proyectos"
+        aria-labelledby="proyectos-titulo"
+        className="relative flex min-h-dvh items-center border-t border-line pb-24"
+      >
+        <Container className="py-16 sm:py-24">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 id="proyectos-destacados" className="text-2xl font-semibold tracking-tight text-ink">
+              <h2 id="proyectos-titulo" className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
                 Proyectos
               </h2>
               <p className="mt-2 max-w-xl text-sm text-ink-muted">
@@ -164,7 +205,7 @@ export default function HomePage() {
               ))}
             </div>
           ) : (
-            <div className="mt-8 rounded-card border border-line bg-surface p-8">
+            <div className="mt-8 rounded-card border border-line bg-canvas p-8">
               <p className="text-sm text-ink-muted">
                 Portafolio en construcción: estoy publicando los primeros casos de estudio.
               </p>
@@ -174,55 +215,43 @@ export default function HomePage() {
             </div>
           )}
         </Container>
+        <ArrowLink href="#contacto" label="Contacto" />
       </section>
 
-      <section aria-labelledby="servicios">
-        <Container className="py-14">
-          <h2 id="servicios" className="text-2xl font-semibold tracking-tight text-ink">
-            Servicios
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm text-ink-muted">
-            Trabajo acotado, con alcance y entregables definidos antes de empezar.
-          </p>
-          <ul className="mt-8 grid list-none gap-5 p-0 md:grid-cols-2" role="list">
-            {services.map((service) => (
-              <li key={service.id} className="lift rounded-card border border-line bg-surface p-6">
-                <div className="flex items-start gap-4">
-                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line bg-canvas text-ink">
-                    <ServiceIcon id={service.id} />
-                  </span>
-                  <div>
-                    <h3 className="text-base font-semibold text-ink">{service.name}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-ink-muted">{service.audience}</p>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-8">
-            <ButtonLink href="/servicios/" variant="secondary">
-              Ver servicios y proceso
-            </ButtonLink>
-          </div>
-        </Container>
-      </section>
-
-      <section aria-labelledby="contacto-home">
-        <Container className="py-14">
-          <div className="relative overflow-hidden rounded-card-lg border border-line bg-surface p-6 sm:p-8">
+      {/* 04 · Contacto */}
+      <section
+        id="contacto"
+        aria-labelledby="contacto-titulo"
+        className="relative flex min-h-dvh items-center border-t border-line pb-16"
+      >
+        <Container className="py-16 sm:py-24">
+          <div className="relative overflow-hidden rounded-card-lg border border-line bg-surface p-6 sm:p-10">
             <span aria-hidden="true" className="absolute left-6 top-0 h-0.5 w-12 bg-accent-text" />
-            <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-              <div>
-                <h2 id="contacto-home" className="text-2xl font-semibold tracking-tight text-ink">
-                  ¿Buscas a alguien para tu equipo o un proyecto?
-                </h2>
-                <p className="mt-2 max-w-xl text-sm text-ink-muted">
-                  Cuéntame el contexto y el plazo. Respondo por correo con una propuesta concreta.
-                </p>
-              </div>
-              <ButtonLink href="/contacto/" variant="secondary">
-                Escribirme
-              </ButtonLink>
+            <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">Contacto</p>
+            <h2
+              id="contacto-titulo"
+              className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink sm:text-4xl"
+            >
+              ¿Buscas a alguien para tu equipo o un proyecto?
+            </h2>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-ink-muted">
+              Cuéntame el contexto y el plazo. Respondo por correo con una propuesta concreta.
+            </p>
+
+            <p className="mt-6 inline-flex max-w-full items-start gap-2 rounded-full border border-line bg-canvas px-4 py-2 text-xs leading-relaxed text-ink-muted">
+              <span aria-hidden="true" className="pulse-dot mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent-text" />
+              <span>{profile.availability}</span>
+            </p>
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <ButtonLink href="/contacto/">Escribirme</ButtonLink>
+              <a
+                href={site.cvPath}
+                download={site.cvFileName}
+                className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent-text underline decoration-1 underline-offset-4 hover:decoration-2"
+              >
+                Descargar CV en PDF
+              </a>
             </div>
           </div>
         </Container>
