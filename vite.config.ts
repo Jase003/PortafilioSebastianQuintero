@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 /// <reference types="vite-react-ssg" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'

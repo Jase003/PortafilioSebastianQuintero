@@ -17,5 +17,5 @@
       "@shared/*": ["shared/*"]
     }
   },
-  "include": ["api", "scripts", "shared", "vite.config.ts", "vitest.setup.ts"]
+  "include": ["api", "scripts", "shared", "vite.config.ts"]
 }
