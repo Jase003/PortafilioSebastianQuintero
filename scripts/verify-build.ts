@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { projects } from '../src/content/projects'
 import { routeMeta } from '../src/content/route-meta'
@@ -152,8 +152,54 @@ for (const pattern of secretPatterns) {
 }
 expect(!home.includes('DATABASE_URL'), 'inicio: aparece DATABASE_URL en el HTML')
 
+// Escaneo de secretos en TODO el artefacto (HTML, CSS y JS), no solo el inicio.
+const assetFiles: string[] = []
+function walk(directory: string) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const full = resolve(directory, entry.name)
+    if (entry.isDirectory()) walk(full)
+    else if (/\.(?:html|css|js|json)$/.test(entry.name)) assetFiles.push(full)
+  }
+}
+if (existsSync(dist)) walk(dist)
+
+for (const file of assetFiles) {
+  const content = readFileSync(file, 'utf8')
+  const label = file.replace(`${dist}\\`, '').replace(`${dist}/`, '')
+  expect(!/postgres:\/\/[^\s"'`]+/i.test(content), `${label}: posible cadena de conexión Postgres`)
+  expect(!/sk_live_[A-Za-z0-9]+/.test(content), `${label}: posible clave de servicio`)
+  expect(!/re_[A-Za-z0-9]{16,}/.test(content), `${label}: posible clave de Resend`)
+  expect(!/DATABASE_URL\s*=/.test(content), `${label}: asignación de DATABASE_URL`)
+}
+
+const notFoundHtml = read(resolve(dist, '404.html'))
+expect(
+  /Página no encontrada/i.test(notFoundHtml),
+  '404.html: el título no describe la página de error',
+)
+
 if (strict) {
+  expect(
+    !/example\.com/.test(siteUrl),
+    'STRICT_CONTENT=1: VITE_SITE_URL contiene el placeholder example.com',
+  )
+  expect(
+    /^https:\/\//.test(siteUrl),
+    'STRICT_CONTENT=1: VITE_SITE_URL debe ser una URL absoluta https',
+  )
+
+  const contactHtml = read(fileForPath('/contacto/'))
+  const formAction = contactHtml.match(/<form[^>]*action="([^"]*)"/i)?.[1] ?? ''
+  expect(
+    formAction.startsWith('https://'),
+    `STRICT_CONTENT=1: el formulario usa action relativa ("${formAction}"): define VITE_API_BASE_URL`,
+  )
+
   expect(!/\[PENDIENTE\]/.test(home), 'STRICT_CONTENT=1: el HTML publicado contiene [PENDIENTE]')
+  expect(
+    !/\[PENDIENTE\]/.test(contactHtml),
+    'STRICT_CONTENT=1: la página de contacto contiene [PENDIENTE]',
+  )
 }
 
 if (errors.length > 0) {

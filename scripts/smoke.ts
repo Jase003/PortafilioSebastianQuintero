@@ -44,12 +44,25 @@ for (const check of checks) {
 }
 
 try {
-  const health = await fetch(`${base.replace(/:\d+$/, ':3000')}/api/health`).catch(() => null)
-  console.log(
-    health
-      ? `api/health → ${health.status}`
-      : 'api/health no disponible (esperado si el backend no está levantado)',
-  )
+  const explicitApi = process.env.API_BASE_URL
+  const apiBase = explicitApi ?? 'http://localhost:3000'
+  const response = await fetch(`${apiBase}/api/health`).catch(() => null)
+  if (!response) {
+    console.log('api/health no disponible (esperado si el backend no está levantado)')
+  } else {
+    const body = (await response.json().catch(() => null)) as
+      | { ok?: boolean; data?: { status?: string } }
+      | null
+    if (response.ok && body?.ok && body.data?.status) {
+      console.log(`api/health → ${response.status} (${body.data.status})`)
+    } else if (explicitApi) {
+      failures.push(`api/health: respuesta inesperada ${response.status} (${JSON.stringify(body)})`)
+    } else {
+      console.log(
+        `api/health omitido: en ${apiBase} responde otro servicio (${JSON.stringify(body)})`,
+      )
+    }
+  }
 } catch {
   console.log('api/health no disponible (esperado si el backend no está levantado)')
 }

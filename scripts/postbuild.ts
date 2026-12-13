@@ -46,6 +46,7 @@ const titleByPath = new Map<string, string>([
     (project) => [`/proyectos/${project.slug}/`, `${project.title} — ${site.name}`] as const,
   ),
   ['/contacto/gracias/', `Mensaje enviado — ${site.name}`],
+  ['/404/', `Página no encontrada — ${site.name}`],
 ])
 
 function pathFromFile(file: string): string {
@@ -130,6 +131,16 @@ async function main() {
   await writeFile(resolve(dist, '404.html'), withNoindex, 'utf8')
   await rm(resolve(dist, '404'), { recursive: true, force: true })
   console.log('postbuild: 404.html generado y /404/ eliminado')
+
+  const pkg = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8')) as {
+    version: string
+  }
+  await writeFile(
+    resolve(dist, 'version.json'),
+    `${JSON.stringify({ version: pkg.version, builtAt: new Date().toISOString() }, null, 2)}\n`,
+    'utf8',
+  )
+  console.log(`postbuild: version.json (${pkg.version})`)
 }
 
 await main()
