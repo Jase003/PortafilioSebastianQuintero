@@ -16,8 +16,9 @@ export default function RootLayout() {
       return
     }
     mainRef.current?.focus()
+    const heading = mainRef.current?.querySelector('h1')?.textContent?.trim()
     if (liveRef.current) {
-      liveRef.current.textContent = `Página cargada: ${document.title}`
+      liveRef.current.textContent = `Página cargada: ${heading || document.title}`
     }
   }, [location.pathname])
 
