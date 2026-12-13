@@ -1,16 +1,12 @@
 import type { RouteRecord } from 'vite-react-ssg'
 import RootLayout from '@/layouts/RootLayout'
 import HomePage from '@/pages/home/HomePage'
-import ProjectsPage from '@/pages/projects/ProjectsPage'
-import ProjectDetailPage from '@/pages/project-detail/ProjectDetailPage'
-import AboutPage from '@/pages/about/AboutPage'
-import ServicesPage from '@/pages/services/ServicesPage'
-import PrivacyPage from '@/pages/privacy/PrivacyPage'
-import ThanksPage from '@/pages/contact-thanks/ThanksPage'
-import ContactPage from '@/pages/contact/ContactPage'
-import NotFoundPage from '@/pages/not-found/NotFoundPage'
 import { projects } from '@/content/projects'
 
+/**
+ * El inicio se carga de forma inmediata (es la ruta de entrada y define el LCP).
+ * El resto se divide por ruta para reducir el JavaScript inicial.
+ */
 export const routes: RouteRecord[] = [
   {
     path: '/',
@@ -18,19 +14,47 @@ export const routes: RouteRecord[] = [
     entry: 'src/layouts/RootLayout.tsx',
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'proyectos/', element: <ProjectsPage /> },
+      {
+        path: 'proyectos/',
+        lazy: async () => ({ Component: (await import('@/pages/projects/ProjectsPage')).default }),
+      },
       {
         path: 'proyectos/:slug/',
-        element: <ProjectDetailPage />,
+        lazy: async () => ({
+          Component: (await import('@/pages/project-detail/ProjectDetailPage')).default,
+        }),
         getStaticPaths: () => projects.map((project) => `proyectos/${project.slug}/`),
       },
-      { path: 'sobre-mi/', element: <AboutPage /> },
-      { path: 'servicios/', element: <ServicesPage /> },
-      { path: 'contacto/', element: <ContactPage /> },
-      { path: 'contacto/gracias/', element: <ThanksPage /> },
-      { path: 'privacidad/', element: <PrivacyPage /> },
-      { path: '404/', element: <NotFoundPage /> },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        path: 'sobre-mi/',
+        lazy: async () => ({ Component: (await import('@/pages/about/AboutPage')).default }),
+      },
+      {
+        path: 'servicios/',
+        lazy: async () => ({ Component: (await import('@/pages/services/ServicesPage')).default }),
+      },
+      {
+        path: 'contacto/',
+        lazy: async () => ({ Component: (await import('@/pages/contact/ContactPage')).default }),
+      },
+      {
+        path: 'contacto/gracias/',
+        lazy: async () => ({
+          Component: (await import('@/pages/contact-thanks/ThanksPage')).default,
+        }),
+      },
+      {
+        path: 'privacidad/',
+        lazy: async () => ({ Component: (await import('@/pages/privacy/PrivacyPage')).default }),
+      },
+      {
+        path: '404/',
+        lazy: async () => ({ Component: (await import('@/pages/not-found/NotFoundPage')).default }),
+      },
+      {
+        path: '*',
+        lazy: async () => ({ Component: (await import('@/pages/not-found/NotFoundPage')).default }),
+      },
     ],
   },
 ]
