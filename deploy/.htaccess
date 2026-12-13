@@ -76,13 +76,13 @@ ErrorDocument 404 /404.html
 <IfModule mod_setenvif.c>
   # Activos con hash en el nombre: contenido inmutable de por vida
   SetEnvIf Request_URI "^/assets/" IS_HASHED_ASSET
-  # Fuentes autohospedadas (si el diseño las mueve a /assets/, esta línea sobra)
-  SetEnvIf Request_URI "^/fonts/" IS_HASHED_ASSET
 
   # Documentos descargables y metadatos sociales: cacheables con revalidación
   SetEnvIf Request_URI "^/cv/" IS_CV_FILE
   SetEnvIf Request_URI "^/og/" IS_OG_IMAGE
   SetEnvIf Request_URI "^/img/" IS_STATIC_IMAGE
+  # La fuente no lleva hash en el nombre: caché corta y revalidación obligatoria.
+  SetEnvIf Request_URI "^/fonts/" IS_FONT_FILE
 </IfModule>
 
 # -----------------------------------------------------------------------------
@@ -127,7 +127,10 @@ ErrorDocument 404 /404.html
   Header always set Cache-Control "public, max-age=604800" env=IS_OG_IMAGE
   Header always set Cache-Control "public, max-age=604800" env=IS_STATIC_IMAGE
 
-  # 5.5 Sin etiquetas de servidor ni tecnología expuestas.
+  # 5.5 Fuentes sin hash: 7 días y revalidación.
+  Header always set Cache-Control "public, max-age=604800, must-revalidate" env=IS_FONT_FILE
+
+  # 5.6 Sin etiquetas de servidor ni tecnología expuestas.
   Header unset X-Powered-By
 </IfModule>
 
