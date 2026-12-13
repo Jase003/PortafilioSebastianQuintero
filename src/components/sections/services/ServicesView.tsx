@@ -8,13 +8,11 @@ export function ServicesView({ services }: { services: Service[] }) {
   return (
     <Container className="py-14">
       <SectionHeader
+        as="header"
         eyebrow="Trabajo acotado"
         title="Servicios"
         level="h1"
-        titleClassName="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl"
         description="Cuatro formas concretas de trabajar juntos. Cada servicio define qué incluye, qué no incluye y cómo se entrega antes de empezar."
-        descriptionClassName="mt-4 text-base leading-relaxed text-ink-muted"
-        className="max-w-2xl"
       />
 
       <div className="mt-10 grid gap-5 md:grid-cols-2">

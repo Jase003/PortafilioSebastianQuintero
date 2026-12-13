@@ -2,11 +2,9 @@ import type { ReactNode } from 'react'
 
 type PillVariant = 'tech' | 'accent'
 
-const base =
-  'inline-flex items-center rounded-full border border-line bg-canvas font-mono text-xs text-ink-muted'
 const variants: Record<PillVariant, string> = {
-  tech: 'px-2.5 py-1',
-  accent: 'border-accent-text px-2 py-0.5 text-accent-text',
+  tech: 'border border-line bg-canvas px-2.5 py-1 font-mono text-xs text-ink-muted',
+  accent: 'border border-accent-text px-2 py-0.5 font-mono text-xs text-accent-text',
 }
 
 export function Pill({
@@ -18,5 +16,11 @@ export function Pill({
   variant?: PillVariant
   className?: string
 }) {
-  return <span className={`${base} ${variants[variant]} ${className}`.trim()}>{children}</span>
+  return (
+    <span
+      className={`inline-flex max-w-full items-center rounded-full ${variants[variant]} ${className}`.trim()}
+    >
+      {children}
+    </span>
+  )
 }

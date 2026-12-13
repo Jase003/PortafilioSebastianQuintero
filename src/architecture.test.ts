@@ -18,32 +18,51 @@ function walk(directory: string): string[] {
 
 const presentational = ROOTS.flatMap((root) => walk(join(process.cwd(), root)))
 
+function valueSpecifiers(source: string): string[] {
+  const withoutTypes = source.replace(/^\s*import\s+type\b[^\n]*$/gm, '')
+  const specifiers: string[] = []
+  const patterns = [
+    /\bfrom\s+['"]([^'"]+)['"]/g,
+    /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+    /^\s*import\s+['"]([^'"]+)['"]/gm,
+    /\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+  ]
+  for (const pattern of patterns) {
+    for (const match of withoutTypes.matchAll(pattern)) {
+      if (match[1]) specifiers.push(match[1])
+    }
+  }
+  return specifiers
+}
+
 describe('frontera presentacional (ADR-016)', () => {
   it('encuentra componentes presentacionales para auditar', () => {
     expect(presentational.length).toBeGreaterThan(5)
   })
 
   it('no importa contenido, SEO, páginas ni valores de API', () => {
+    const forbidden = [
+      /^@\/content\/(?!types)/,
+      /^@\/components\/seo\//,
+      /^@\/pages\//,
+      /^@\/layouts\//,
+      /^@\/lib\/(contact-client|contact-validation|theme|seo)/,
+      /^api\//,
+      /^db\//,
+    ]
     for (const file of presentational) {
-      const source = readFileSync(file, 'utf8')
-      const imports = source.match(/^import[\s\S]*?from\s+'[^']+'/gm) ?? []
-      for (const statement of imports) {
-        const isTypeOnly = /^import\s+type\b/.test(statement)
-        if (isTypeOnly) continue
-        expect(statement, `${file} importa contenido/SEO/página`).not.toMatch(
-          /from\s+'@\/(content\/(?!types)|components\/seo|pages|layouts)/,
-        )
-        expect(statement, `${file} importa API/tema`).not.toMatch(
-          /from\s+'@\/lib\/(contact-client|contact-validation|theme|seo)/,
-        )
+      for (const specifier of valueSpecifiers(readFileSync(file, 'utf8'))) {
+        for (const rule of forbidden) {
+          expect(specifier, `${file} importa ${specifier}`).not.toMatch(rule)
+        }
       }
     }
   })
 
-  it('no usa hooks ni import.meta', () => {
+  it('no usa hooks de React ni import.meta', () => {
     for (const file of presentational) {
       const source = readFileSync(file, 'utf8')
-      expect(source, `${file} usa hooks`).not.toMatch(/\buse(State|Effect|Memo|Ref|Callback|Context)\s*\(/)
+      expect(source, `${file} usa un hook`).not.toMatch(/\buse[A-Z]\w*\s*\(/)
       expect(source, `${file} usa import.meta`).not.toContain('import.meta')
     }
   })
@@ -53,7 +72,7 @@ describe('frontera presentacional (ADR-016)', () => {
     expect(adr).toMatch(/ADR-016[\s\S]*ContactPage[\s\S]*contenedor con formulario embebido/)
   })
 
-  it('mantiene las páginas como contenedores con contenido', () => {
+  it('las páginas son contenedores: importan contenido y no contienen className', () => {
     const pages = [
       'home/HomePage.tsx',
       'projects/ProjectsPage.tsx',
@@ -65,6 +84,7 @@ describe('frontera presentacional (ADR-016)', () => {
     for (const page of pages) {
       const source = readFileSync(join(PAGES, page), 'utf8')
       expect(source, `${page} no importa contenido`).toMatch(/from '@\/content\//)
+      expect(source, `${page} contiene className de presentación`).not.toContain('className=')
     }
   })
 })
