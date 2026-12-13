@@ -1,8 +1,18 @@
 # 01 · Sistema visual
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.0 · **Fecha:** 2026-12-13
-**Autor:** `diseno` · **Estado:** propuesto (validación de `lead` y `qa`)
-**Base vinculante:** `docs/requirements/01-vision.md` … `05-preguntas.md`, `docs/architecture/01-stack.md`, `02-modelo-datos.md`, `03-contratos-api.md`, `04-adrs.md` (ADR-009, ADR-013, ADR-014), `05-plan-implementacion.md` (H0–H7) y la paleta del `README.md` (R-04, D-10).
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 2.0 · **Fecha:** 2026-12-13
+**Autor:** `diseno` · **Estado:** vigente (alineado con la implementación de `feat/bento-glass-redesign`)
+**Base vinculante:** `docs/requirements/01-vision.md` … `05-preguntas.md`, `docs/requirements/06-rediseno-visual.md` (D-RV-02, D-RV-03, D-RV-04, D-RV-08, D-RV-09, D-RV-11), `docs/architecture/01-stack.md`, `02-modelo-datos.md`, `03-contratos-api.md`, `04-adrs.md` (ADR-009, ADR-013, ADR-014), `05-plan-implementacion.md` (H0–H7) y la paleta del `README.md` (R-04, D-10).
+
+> **Revisión 2.0 (2026-12-13) — alineación con el rediseño Bento + glass.** Esta versión **elimina la contradicción documental** que señaló la revisión (`REV-RV-04`): el sistema visual ya no prohíbe el glassmorphism ni limita los radios a 8 px, y la cabecera ya no se describe como barra opaca con borde y `--shadow-xs`. Cambios, todos ya implementados y detallados en `07-bento-glass.md`:
+>
+> 1. **Glassmorphism permitido solo en la navbar** —cápsula flotante— **y, opcionalmente, en un chip de estado ≤ 24 caracteres**. Prohibido en tarjetas, formularios, prosa, pie, hero y menú móvil. Fórmula, fallbacks y umbrales en `07` §3 (§3.1, §3.2, §3.4).
+> 2. **Escala de radios 12 / 16 / 20 / `full`** (controles 12, tarjetas 16, superficies grandes 20, píldoras `full`); la escala 2/4/6/8 queda como legado no usado en componentes nuevos (§7).
+> 3. **Sombras `--shadow-control` y `--shadow-elevated`** sustituyen a `--shadow-xs`/`--shadow-sm`/`--shadow-md` como vocabulario de componentes (§7, §11).
+> 4. **Breakpoint de navegación `lg` (1024 px)** y **hero 7/5 desde `lg`**, no desde `xl` (§6.2).
+> 5. Se actualizan §3.5, §6.1, §6.2, §7, §9, §10, §11, §14.5 y §15; se añade §16 con la precedencia documental.
+>
+> **Precedencia (una sola verdad):** `05-accesibilidad.md` manda en accesibilidad → `07-bento-glass.md` manda en el detalle visual del rediseño → **este documento (`01`) es la base del sistema** (principios, color, tipografía, espaciado, estado, tema) → `tokens.json` manda en valores concretos. Donde `07` y `01` difieran en un valor del rediseño, gana `07`; donde `07` calle, gana `01`.
 
 ---
 
@@ -16,22 +26,23 @@
 | 04 | `04-formulario-y-estados.md` | Especificación del formulario de contacto alineada al contrato del API y microcopy por código de error |
 | 05 | `05-accesibilidad.md` | Checklist WCAG 2.2 AA verificable, mapeado a NFR-02 |
 | 06 | `06-handoff-frontend.md` | Mapeo a Tailwind 4, estructura de componentes, tema sin FOUC y criterios de "listo" |
+| 07 | `07-bento-glass.md` | **Especificación de detalle del rediseño vigente**: Bento, radios 12/16/20/`full`, sombras `control`/`elevated`, glass de la navbar, hero 7/5, navbar `lg`. Prevalece sobre `01` en los valores que redefine |
 
 **Nota de nomenclatura:** la lista de entregables numera el JSON como "02-tokens.json"; se publica como `docs/design/tokens.json` porque así lo exige literalmente la restricción de color del encargo y porque la arquitectura ya contempla un único artefacto de tokens (`src/styles/tokens.css`). **No se duplica**: un solo archivo, una sola verdad. Si el `lead` prefiere el nombre numerado, es un renombrado de una línea.
 
-**Regla de autoridad:** si este documento y `tokens.json` difieren, manda `tokens.json` en valores y este documento en intención de uso. Cualquier hex, tamaño o duración que no esté en `tokens.json` **no existe** para el frontend.
+**Regla de autoridad:** si este documento y `tokens.json` difieren, manda `tokens.json` en valores y este documento en intención de uso. Cualquier hex, tamaño o duración que no esté en `tokens.json` **no existe** para el frontend. En el alcance del rediseño, `07-bento-glass.md` es la especificación de detalle y este documento la base: `07` define qué valores cambian (radios, sombras, glass, hero y breakpoint de navegación) y `01` define los principios, el color, la tipografía, el espaciado, los estados y el tema que siguen vigentes. Detalle de la precedencia y del mapeo de divergencias en §16.
 
 ---
 
 ## 2. Principios de diseño
 
 1. **Evidencia antes que adorno.** Cada elemento visual justifica una decisión de quien lee: entender el perfil, verificar trabajo o contactar. Lo que no aporta a esas tres tareas se elimina.
-2. **Sobrio, técnico, editorial.** Superficie neutra, tipografía como protagonista, líneas finas, cero decoración gratuita. El sitio debe leerse como un documento de ingeniería bien compuesto, no como una landing comercial.
+2. **Sobrio, técnico, editorial.** Superficie neutra, tipografía como protagonista, bordes finos y **decoración solo estructural** (rejilla de puntos, geometría CSS, ventana de código): siempre `aria-hidden` y nunca portadora de información. El sitio debe leerse como un documento de ingeniería bien compuesto, no como una landing comercial.
 3. **La jerarquía se construye con espacio, escala y peso, no con color.** El color fuerte se reserva para la acción y el foco. Si una pantalla tiene tres acentos rojos, está mal jerarquizada.
 4. **Un rojo, escaso.** `#880000` (y sus variantes oficiales) aparece solo en la acción primaria, el foco, los enlaces y detalles mínimos. Nunca como fondo de superficies grandes ni como color de párrafo.
 5. **Accesibilidad estructural, no correctiva.** Landmarks, orden de foco, contraste y objetivos táctiles se deciden antes de dibujar (ADR-009, NFR-02). El diseño no puede aprobar nada que falle 4,5:1.
 6. **Contenido real o marca explícita.** Ningún texto de relleno: lo que falte va como `[PENDIENTE]` (OB-02). El diseño contempla el espacio y el estado de "sin contenido" en lugar de inventarlo.
-7. **Rendimiento como decisión visual.** Una familia tipográfica, imágenes con proporción fija, sin carruseles, sin sombras profundas, sin animaciones de entrada. El LCP es texto (NFR-01).
+7. **Rendimiento como decisión visual.** Una familia tipográfica, imágenes con proporción fija, sin carruseles, sin animaciones de entrada, sin sombras de color y **una sola capa de `backdrop-filter`** en todo el sitio (la navbar). El LCP es texto (NFR-01).
 8. **Densidad legible.** Márgenes generosos en desktop, pero sin desperdiciar la primera pantalla en móvil: el mensaje y las dos acciones caben en 360×640 sin scroll.
 
 ---
@@ -80,6 +91,8 @@ La paleta obligatoria no cubre dos necesidades reales: el texto sobre relleno de
 | `--overlay-scrim` | `rgba(0, 0, 0, 0.45)` | `rgba(0, 0, 0, 0.65)` | Velo tras el menú móvil y el `::backdrop` del diálogo | El panel flotante se confunde con el contenido |
 
 Nada más se añade. No hay verdes, azules ni ámbar: **el estado de éxito se expresa con icono, texto y superficie neutra**, no con un color nuevo (ver §11).
+
+Los tokens del vidrio (`--glass-bg`, `--glass-border`, `--glass-blur`, `--glass-fallback-bg`, `--glass-fallback-border`) **no son colores nuevos**: se derivan de `--bg-primary` y `--text-secondary` con alfa, viven en `tokens.json.glass` y sustituyen a la prohibición absoluta de `backdrop-filter` de la versión 1.0. Su fórmula, sus fallbacks y sus umbrales de opacidad están en `07` §2.3, §3.1, §3.2 y §3.4.
 
 ### 3.3 Regla de escasez del acento
 
@@ -144,20 +157,23 @@ Ratios calculados con la fórmula de luminancia relativa de WCAG 2.2 (sRGB, sin 
 4. Todo texto sobre relleno de acento usa `--accent-on-strong` (C14).
 5. En oscuro, el borde de error usa `--accent-text` (5,63:1 sobre superficie), no `--accent-primary`.
 6. El foco se dibuja **fuera** del elemento con `outline-offset: 2px`, de modo que su contraste se mide contra el fondo de la página (C8/C9, O8/O9) y no contra el relleno del propio botón.
+7. **El vidrio de la navbar no invalida estas mediciones**: se mide aparte, sobre el píxel compuesto, en `07` §3.3 (G1–G16). Umbrales duros: alfa ≥ 84 % (claro) y ≥ 88 % (oscuro) para el fondo, ≥ 80 % para el borde. `--accent-text` **nunca** se usa como texto sobre vidrio (G4/G13): allí solo funciona como subrayado o icono (≥ 3:1).
 
 ### 3.5 Asignación de superficies
 
-| Superficie | Fondo | Borde | Nota |
-|---|---|---|---|
-| Página | `--bg-primary` | — | Base de todas las rutas |
-| Cabecera fija | `--bg-primary` | `--border-subtle` abajo | Opaco, sin desenfoque (rendimiento y contraste) |
-| Pie | `--bg-surface` | `--border-subtle` arriba | Contiene la navegación secundaria y los enlaces profesionales |
-| Bloque secundario (prueba de oficio, nota legal) | `--bg-surface` | `--border-subtle` | Máximo uno por pantalla |
-| Tarjeta de proyecto/servicio | `--bg-primary` | `--border-subtle` | No interactiva como bloque; el enlace es el título (patrón stretched-link permitido) |
-| Campo de formulario | `--bg-surface` | `--border-strong` | En reposo; en foco, anillo exterior |
-| Placeholder de imagen | `--bg-surface` | `--border-subtle` | Con etiqueta de texto `[PENDIENTE]` si falta el activo |
-| Bloque de código | `--bg-surface` | `--border-subtle` | Monoespaciada del sistema |
-| Menú móvil (diálogo) | `--bg-primary` | `--border-subtle` | Velo `--overlay-scrim` |
+| Superficie | Fondo | Borde | Radio | Nota |
+|---|---|---|---|---|
+| Página | `--bg-primary` | — | — | Base de todas las rutas |
+| Cabecera (cápsula flotante) | `--glass-bg` (alfa de `--bg-primary`) + `backdrop-filter: blur(12px)`; fallback opaco `--bg-primary` | `--glass-border`; fallback `--border-strong` | `--radius-full` | **Único glass del sitio**; sombra `--shadow-elevated`; separada 8 px del borde superior (`07` §4.1) |
+| Chip de estado ≤ 24 caracteres | `--glass-bg` | `--glass-border` | `--radius-full` | Opcional y reservado; no se usa en el MVP (`07` §2.1, §3.5) |
+| Pie | `--bg-surface` | `--border-subtle` arriba | — | Contiene la navegación secundaria y los enlaces profesionales; nunca vidrio |
+| Bloque secundario (prueba de oficio, nota legal) | `--bg-surface` | `--border-subtle` | `--radius-card` | Máximo uno por pantalla |
+| Tarjeta de proyecto/servicio | `--bg-surface` | `--border-subtle`; hover `--border-strong` | `--radius-card` | No interactiva como bloque; el enlace es el título (patrón stretched-link permitido) |
+| Visual interno (cabecera de proyecto, tile de icono) | `--bg-primary` | `--border-subtle` | `--radius-card` / `--radius-control` | Opaco: es donde vive el contenido gráfico |
+| Campo de formulario | `--bg-surface` | `--border-strong` | `--radius-control` | En reposo; hover `--shadow-control`; en foco, anillo exterior |
+| Placeholder de imagen | `--bg-surface` | `--border-subtle` | `--radius-card` | Con etiqueta de texto `[PENDIENTE]` si falta el activo |
+| Bloque de código | `--bg-surface` | `--border-subtle` | `--radius-card-lg` | Monoespaciada del sistema; la ventana del hero lleva `--shadow-elevated` |
+| Menú móvil (diálogo) | `--bg-primary` **opaco** | `--border-strong` | `--radius-card-lg` | Velo `--overlay-scrim`, sombra `--shadow-elevated`; sin blur (`07` §4.1) |
 
 ### 3.6 Metadatos de color del navegador
 
@@ -280,50 +296,54 @@ Base **4 px**. Escala cerrada: solo estos valores; nada de `18px` ni `30px` suel
 
 | Token | Valor | Uso |
 |---|---|---|
-| `--container-page` | `75rem` (1200 px) | Ancho máximo de contenido |
+| `--container-page` | `64rem` (1024 px) — implementado como `max-w-5xl` | Ancho máximo de contenido en todo el sitio (`07` §1.8 y §10.1) |
 | `--container-narrow` | `48rem` (768 px) | Formulario de contacto, bloques de una columna |
 | `--container-prose` | `68ch` | Casos de estudio, privacidad |
 | `--container-form` | `40rem` (640 px) | Columna del formulario |
 
-El contenedor se centra con `margin-inline: auto` y `padding-inline: var(--gutter)`. Por encima de 1440 px **no** se ensancha el texto: crece el margen. A 1920 px el contenido sigue en 1200 px; no existe un contenedor más ancho para ninguna sección.
+El contenedor se centra con `margin-inline: auto` y `padding-inline: var(--gutter)`. Por encima de 1024 px **no** se ensancha el texto: crece el margen. A 1440 y 1920 px el contenido sigue en 1024 px; no existe un contenedor más ancho para ninguna sección. **Nota de revisión 2.0:** la versión 1.0 fijaba 1200 px; el rediseño conserva el contenedor de la implementación (1024 px) y recalcula el hero 7/5 sobre esa anchura. Volver a 1200 px es un cambio de `Container` que obliga a revalidar hero y tarjetas.
 
 ### 6.2 Rejilla y breakpoints
 
 | Token | `min-width` | Columnas | Margen (`--gutter`) | Gap de rejilla | Qué cambia |
 |---|---|---|---|---|---|
-| base | 0 | 4 | 16 px | 16 px | Todo en una columna; cabecera 64 px; menú móvil; hero 36 px |
-| `xs` | 360 px | 4 | 16 px | 16 px | Chips del filtro en una fila con scroll horizontal contenido; CTA del hero pueden ir en fila si caben |
-| `sm` | 480 px | 4 | 20 px | 20 px | Dos columnas para badges y metadatos; botones del hero en fila |
-| `md` | 768 px | 8 | 27 px | 24 px | Proyectos en 2 columnas; contacto en 2 columnas (formulario 7 / datos 5); retrato de "sobre mí" a 240 px en flujo; cabecera sigue en menú móvil |
-| `lg` | 1024 px | 12 | 34 px | 32 px | Navegación horizontal visible; cabecera 72 px; caso de estudio con rail de secciones opcional; servicios a ancho completo por bloques |
-| `xl` | 1280 px | 12 | 34 px | 32 px | Proyectos en 3 columnas; hero en 2 columnas (7/5) con retrato a la derecha |
-| `2xl` | 1440 px | 12 | 44 px | 48 px | Contenedor a 1200 px; escala tipográfica en su máximo |
-| `3xl` | 1920 px | 12 | 48 px | 48 px | Sin cambios estructurales: margen exterior mayor |
+| base | 0 | 4 | 20 px | 16 px | Todo en una columna; cápsula 56 px + 8 px de aire (64 px de `--header-height`); menú móvil; hero 36 px |
+| `xs` | 360 px | 4 | 20 px | 16 px | CTA del hero en fila si caben; píldoras y badges envuelven |
+| `sm` | 480 px | 4 | 32 px | 20 px | Dos columnas para metadatos; botones del hero en fila |
+| `md` | 768 px | 8 | 32 px | 24 px | Proyectos en 2 columnas; contacto en 1 columna con el aside debajo; servicios 2×2; "Cómo trabajo" 2 columnas; **la navegación sigue en el menú móvil** |
+| `lg` | 1024 px | 12 | 32 px | 32 px | **Navegación horizontal visible** y cápsula de 64 px (`--header-height` 72 px = 8 + 64); **hero en 2 columnas 7/5**; "Cómo trabajo" 5/4/3; contacto 8/4; caso de estudio con rail opcional; servicios 2×2 |
+| `xl` | 1280 px | 12 | 32 px | 32 px | Sin cambios estructurales: **proyectos siguen en 2 columnas** y el hero mantiene 7/5; crece el margen |
+| `2xl` | 1440 px | 12 | 32 px | 32 px | Contenedor a 1024 px; escala tipográfica en su máximo |
+| `3xl` | 1920 px | 12 | 32 px | 32 px | Sin cambios estructurales: margen exterior mayor |
+
+**Márgenes implementados:** el `Container` usa `padding-inline` de 20 px (`px-5`) y 32 px desde `sm` (`sm:px-8`). `--gutter` es el valor de referencia del sistema; los componentes nuevos no introducen otro margen lateral.
 
 Reglas de composición:
 
 - Rejilla de 12 columnas con `gap: 32px` (24 en tablet); las tarjetas ocupan 4 columnas, el texto de prosa 7–8 y las columnas laterales 4–5.
 - **Prohibido el scroll horizontal**: cualquier patrón que lo provoque (tabs que crecen, tablas, código) usa `overflow-x: auto` en un contenedor propio con `tabindex="0"` y `role="region"` etiquetado, o se replantea.
 - Zonas seguras: `env(safe-area-inset-*)` en cabecera y pie para iOS con notch.
-- La cabecera fija no tapa anclas: `scroll-margin-top: calc(var(--header-height) + var(--space-4))` en `h2[id]` y en `[id]` enlazable.
+- La cabecera flotante no tapa anclas: `scroll-padding-top: calc(var(--header-height) + 1rem)` en `html` y `scroll-margin-top` equivalente en `[id]` enlazable.
 - Alturas mínimas: el hero no impone altura de ventana; se resuelve con `padding-block` (`--section-gap`). Prohibido `100vh` (se rompe con la barra del navegador móvil) y `100svh` solo si el contenido no se recorta.
+- A 200 % de zoom sobre 1280 px el viewport efectivo es 640 px: la navegación cae al menú móvil y todos los grids a una columna, sin scroll horizontal (`07` §4.11).
 
 ---
 
 ## 7. Radios, bordes, sombras
 
-**Radios** (sobrios, sin píldoras salvo donde el elemento lo exige):
+**Radios** (escala cerrada del rediseño; los valores del sistema anterior quedan como legado y no se usan en componentes nuevos):
 
-| Token | Valor | Uso |
-|---|---|---|
-| `--radius-none` | 0 | Tablas, bloques de código a sangre, imágenes a sangre |
-| `--radius-xs` | 2 px | Badges, chips de filtro, marcas de estado |
-| `--radius-sm` | 4 px | Botones, campos, bloques de código |
-| `--radius-md` | 6 px | Contenedor de imagen, avisos |
-| `--radius-lg` | 8 px | Tarjetas |
-| `--radius-full` | 9999 px | Retrato circular (si se elige recorte circular), punto de estado |
+| Token | Valor | px | Uso |
+|---|---|---|---|
+| `--radius-control` | `0.75rem` | 12 | Botones, campos, select, textarea, toggle de tema, botón de menú, enlace CV, tiles de icono |
+| `--radius-card` | `1rem` | 16 | Tarjetas de proyecto, servicio, enfoque y CTA; estados vacíos, alertas, aside del formulario |
+| `--radius-card-lg` | `1.25rem` | 20 | Ventana de código del hero, banner CTA, panel del menú móvil, bloques de código grandes |
+| `--radius-full` | `9999px` | — | Cápsula de navegación, badges, píldoras de disponibilidad y de tecnologías, puntos, retrato circular |
+| `--radius-sm` | `4px` | 4 | Checkbox (conserva la affordance cuadrada) y código en línea |
+| `--radius-none` | 0 | 0 | Tablas, bloques de código a sangre, imágenes a sangre |
+| `--radius-xs` · `--radius-md` · `--radius-lg` | 2 / 6 / 8 px | — | **Legado**: solo se conservan para compatibilidad de tokens; no se aplican a componentes nuevos |
 
-Máximo 8 px salvo `full`. Nada de `border-radius` combinados ni de "burbujas".
+Máximo **20 px salvo `full`**. Prohibidos `rounded-[2px]` en componentes, `rounded-[10px]`, `rounded-3xl` y cualquier radio mezclado en el mismo borde. La cápsula y las píldoras son las únicas formas `full`; los controles no son círculos (`07` §2.1).
 
 **Bordes**
 
@@ -332,20 +352,21 @@ Máximo 8 px salvo `full`. Nada de `border-radius` combinados ni de "burbujas".
 | `--border-width` | 1 px | Todos los separadores y bordes en reposo |
 | `--border-width-strong` | 2 px | Chip activo, elemento activo de navegación, campo con error, foco |
 | `--border-style` | solid | Único estilo permitido |
-| Color decorativo | `--border-subtle` | Tarjetas, separadores, cabecera, pie |
-| Color funcional | `--border-strong` | Campos, chips, límites interactivos |
-| Color de acento | `--accent-text` en ambos temas (en claro coincide con el hex del acento) | Borde de error y de elemento activo |
+| Color decorativo | `--border-subtle` | Tarjetas en reposo, separadores, pie, rejilla de la cabecera geométrica |
+| Color funcional | `--border-strong` | Campos, chips, hover de tarjeta, límites interactivos, panel del menú móvil |
+| Color de acento | `--accent-text` en ambos temas | Borde de error, de elemento activo y segmento decorativo de 2 px |
+| Borde de vidrio | `--glass-border` (alfa de `--text-secondary` al 80 %) | Cápsula de navegación, controles sobre vidrio y píldora activa; fallback `--border-strong` |
 
-**Sombras** (casi inexistentes; el borde hace el trabajo):
+**Sombras** (neutras; el borde hace el trabajo en reposo):
 
 | Token | Claro | Oscuro | Uso permitido |
 |---|---|---|---|
-| `--shadow-none` | `none` | `none` | Por defecto en todo |
-| `--shadow-xs` | `0 1px 2px rgba(0,0,0,0.05)` | `0 1px 2px rgba(0,0,0,0.60)` | Cabecera fija al hacer scroll (opcional) |
-| `--shadow-sm` | `0 2px 6px rgba(0,0,0,0.07)` | `0 2px 6px rgba(0,0,0,0.70)` | Skip link visible, chips flotantes |
-| `--shadow-md` | `0 8px 24px rgba(0,0,0,0.10)` | `0 8px 24px rgba(0,0,0,0.75)` | Diálogo del menú móvil únicamente |
+| `--shadow-none` | `none` | `none` | Valor por defecto: tarjetas y campos en reposo |
+| `--shadow-control` | `0 1px 2px rgba(0,0,0,0.04)` | `0 1px 2px rgba(10,10,10,0.55)` | Hover de campos, sin desplazamiento |
+| `--shadow-elevated` | `0 10px 30px -12px rgba(0,0,0,0.16), 0 2px 6px -2px rgba(0,0,0,0.08)` | `0 16px 40px -12px rgba(10,10,10,0.80), inset 0 1px 0 0 rgba(255,255,255,0.06)` | Navbar, diálogo, ventana de código, hover de tarjetas y botones |
+| `--shadow-xs` · `--shadow-sm` · `--shadow-md` | 1/2/3 niveles antiguos | — | **Legado**: sustituidos como vocabulario de componentes; el skip link y el diálogo usan `--shadow-elevated` |
 
-Prohibido: sombras de color, `box-shadow` como decoración, `text-shadow`, `filter: drop-shadow`, glassmorphism.
+Prohibido: sombras de color, `box-shadow` como decoración sin cambio de estado, `text-shadow`, `filter: drop-shadow`, y `backdrop-filter` fuera de `.glass-surface` / `.glass-pill`. El vidrio **solo** existe en la navbar (y en el chip opcional): nunca en tarjetas, formularios, prosa, pie, hero ni menú móvil (`07` §3.5).
 
 **Z-index** (escala cerrada; nada de `9999`):
 
@@ -378,20 +399,20 @@ Reglas de uso: flecha derecha solo en CTAs de avance y en el enlace "Ver caso de
 
 | Tipo | Proporción | Anchos `srcset` | `sizes` (resumen) | Tratamiento |
 |---|---|---|---|---|
-| Retrato (sobre mí, hero ≥1280) | 4:5 | 320, 640, 960 | `(min-width: 1280px) 420px, 280px` | Sin filtros, sin borde blanco, radio `--radius-md`, `loading="eager"` + `fetchpriority="low"` |
-| Portada de proyecto (tarjeta y detalle) | 16:9 | 320, 640, 960, 1280 | `1 col: 100vw-2gutter`, `2 col: 50vw`, `3 col: 33vw` | Borde `1px --border-subtle`, radio `--radius-md`, sin sombra |
-| Captura dentro del caso de estudio | 16:10 | 640, 960, 1280 | `100vw-2gutter` hasta 960 px | Con `<figcaption>` obligatorio |
+| Retrato (`/sobre-mi/`) | 4:5 | 320, 640, 960 | `(min-width: 1024px) 280px, 240px` | Sin filtros, sin borde blanco, radio `--radius-card`. **El hero del rediseño no usa retrato**: su visual es CSS decorativo (`07` §4.2) |
+| Portada de proyecto (solo `/proyectos/<slug>/`) | 16:9 | 320, 640, 960, 1280 | `100vw-2gutter` hasta 720 px | Borde `1px --border-subtle`, radio `--radius-card`, sin sombra. La tarjeta del listado **no** usa portada: lleva cabecera geométrica CSS |
+| Captura dentro del caso de estudio | 16:10 | 640, 960, 1280 | `100vw-2gutter` hasta 960 px | Con `<figcaption>` obligatorio, radio `--radius-card` |
 | Imagen Open Graph | 1200×630 | — | — | Estática, versionada, ≤ 200 KB |
 
 Reglas:
 
 - Dimensiones explícitas `width`/`height` siempre (CLS 0). `loading="lazy" decoding="async"` salvo el LCP.
-- **El LCP del sitio es siempre texto** (el H1). El retrato, incluso cuando queda en la primera pantalla de escritorio, usa `loading="eager"` con `fetchpriority="low"`: se muestra rápido sin competir con el texto. Ninguna imagen lleva `fetchpriority="high"`; la única excepción posible es la portada de un caso de estudio, donde el LCP puede ser la imagen (≤ 120 KB en el ancho usado).
+- **El LCP del sitio es siempre texto** (el H1). El único retrato del sitio vive en `/sobre-mi/` y usa `loading="lazy"`; ninguna imagen lleva `fetchpriority="high"`. La única excepción posible es la portada de un caso de estudio, donde el LCP puede ser la imagen (≤ 120 KB en el ancho usado).
 - Texto alternativo: describe **qué muestra y para qué sirve** ("Pantalla de inventario con tabla de productos y buscador"). Prohibido "imagen", "foto", el nombre del archivo o repetir el pie de foto.
 - Decorativas: `alt=""` y `aria-hidden="true"`, nunca con contenido informativo.
 - Fondo de imagen antes de cargar: `--bg-surface` con la proporción reservada (sin "saltos").
-- **Placeholder de activo faltante**: caja con fondo `--bg-surface`, borde `--border-subtle`, texto `--text-secondary` centrado con el formato exacto `[PENDIENTE: descripción del activo]`. Es contenido de desarrollo; `STRICT_CONTENT=1` impide publicarlo.
-- Prohibido: carruseles, imágenes de fondo con texto encima, degradados y marcos decorativos.
+- **Placeholder de activo faltante**: caja con fondo `--bg-surface`, borde `--border-subtle`, radio `--radius-card`, texto `--text-secondary` centrado con el formato exacto `[PENDIENTE: descripción del activo]`. Es contenido de desarrollo; `STRICT_CONTENT=1` impide publicarlo.
+- Prohibido: carruseles, imágenes de fondo con texto encima, **degradados de color**, marcos decorativos y capturas falsas. Se admite el único degradado neutro del rediseño: el desvanecido de la rejilla de puntos del hero hacia `--bg-primary` y la rejilla de la cabecera de proyecto, ambos CSS decorativos y `aria-hidden` (`07` §4.2, §4.4).
 
 ---
 
@@ -399,21 +420,24 @@ Reglas:
 
 | Token | Valor | Uso |
 |---|---|---|
-| `--duration-0` | 0 ms | Cambios instantáneos (tema, filtro, hover de color) |
-| `--duration-fast` | 100 ms | Hover/pressed de botones y enlaces |
-| `--duration-base` | 150 ms | Aparición del skip link, subrayados |
-| `--duration-slow` | 200 ms | Apertura del menú móvil y del diálogo |
-| `--duration-slower` | 300 ms | Solo el velo del diálogo |
+| `--duration-0` | 0 ms | Cambios instantáneos (tema, filtro, hover de color de campos) |
+| `--duration-fast` | 100 ms | Grosor del subrayado de enlaces |
+| `--duration-base` | 150 ms | Color/fondo de enlaces de navegación, aparición del skip link |
+| `--duration-slow` | 200 ms | Controles, tarjetas, segmento de servicio y hover elevado |
+| `--duration-slower` | 300 ms | Legado; no se usa en el rediseño |
 | `--ease-standard` | `cubic-bezier(0.2, 0, 0, 1)` | Entradas y cambios de estado |
 | `--ease-exit` | `cubic-bezier(0.4, 0, 1, 1)` | Salidas |
 
 Reglas:
 
-- Se anima **solo**: color de fondo/borde, opacidad y `transform: translateY(4px → 0)` en el diálogo. Nada más.
-- Prohibido: animaciones de entrada por scroll, parallax, contadores animados, `transition: all`, animación de propiedades de layout (`height`, `top`, `left`), autoplay, carruseles.
+- Se anima **solo**: color de fondo, color de texto, color de borde, opacidad, `box-shadow` y `transform` (`translateY(-2px)` en hover, `translateY(1px)` en active, `scaleX(0→1)` del segmento de servicio y pulso decorativo del punto de disponibilidad). Nada más.
+- **Elevación:** tarjetas y botones usan `.lift` (`translateY(-2px)` + `--shadow-elevated` + borde `--border-strong` en hover), solo en `@media (hover: hover) and (pointer: fine)`. Los campos usan `.control` (transición de color/fondo/borde/sombra, sin desplazamiento) y `--shadow-control` en hover (`07` §2.2, §5).
+- **`transition: all` está permitido únicamente en `.lift`**, porque solo cambian `transform`, `box-shadow`, `border-color` y, en botones, `background-color`; nunca el tamaño. Prohibido en elementos que cambian de medida (`07` §5).
+- El pulso del punto de disponibilidad (2 s, `scale(1 → 0.82)`) es la única animación en bucle, es decorativa y el texto de disponibilidad nunca depende de ella.
+- Prohibido: animaciones de entrada por scroll, parallax, contadores animados, animación de propiedades de layout (`height`, `width`, `top`, `left`, `margin`), autoplay, carruseles, animar `background-color`/`backdrop-filter` del vidrio, animar `color` hacia `--accent-text` sobre vidrio y animar `opacity` de texto o botones.
 - El cambio de tema es **instantáneo** (sin transición de color global): evita el "barrido" y el coste de repintado.
-- `@media (prefers-reduced-motion: reduce)`: `--duration-*` a `0.01ms` y `animation: none`, manteniendo los estados finales visibles. El menú móvil aparece sin desplazamiento.
-- Ninguna animación debe durar más de 300 ms ni ejecutarse en bucle.
+- `@media (prefers-reduced-motion: reduce)`: `--duration-*` a `0.01ms`, `animation: none` y **`transform: none` en hover** (la tarjeta no se desplaza 2 px). El menú móvil y el diálogo aparecen sin desplazamiento.
+- Ninguna animación debe durar más de 300 ms ni ejecutarse en bucle, salvo el pulso decorativo ya descrito.
 
 ---
 
@@ -422,16 +446,16 @@ Reglas:
 | Estado | Definición visual | Tokens | Señal no cromática | Notas |
 |---|---|---|---|---|
 | **Reposo** | Superficie base, borde `--border-strong` (controles) o `--border-subtle` (contenedores) | — | — | — |
-| **Hover** | Botón primario: fondo `--accent-hover`. Secundario: fondo `--bg-surface` + borde `--border-strong`. Enlace: subrayado 1 px → 2 px y `text-underline-offset` 0.18em → 0.25em (*sin* cambio de color) | `--duration-fast` | Subrayado más grueso | Solo `@media (hover: hover)` para no dejar estados pegados en táctil |
-| **Focus visible** | `outline: 2px solid var(--focus-ring); outline-offset: 2px` (y `border-radius` coherente) | `--focus-ring` | Anillo + desplazamiento | Nunca `outline: none` sin sustituto; ≥3:1 contra el fondo de la página |
+| **Hover** | Botón primario: fondo `--accent-hover` + `translateY(-2px)` + `--shadow-elevated`. Secundario: fondo `--bg-surface` + borde `--text-primary` + `translateY(-2px)` + `--shadow-elevated`. Tarjeta: `translateY(-2px)` + `--shadow-elevated` + borde `--border-strong`. Campo: solo `--shadow-control`, sin desplazamiento. Enlace: subrayado 1 px → 2 px y `text-underline-offset` 0.18em → 0.25em (*sin* cambio de color) | `--duration-fast` / `--duration-slow` | Subrayado más grueso + elevación de 2 px | Solo `@media (hover: hover) and (pointer: fine)` para no dejar estados pegados en táctil |
+| **Focus visible** | `outline: 2px solid var(--focus-ring); outline-offset: 2px`, **sin `border-radius` en la regla de foco** (el anillo sigue el radio del elemento) | `--focus-ring` | Anillo + desplazamiento | Nunca `outline: none` sin sustituto; ≥3:1 contra el fondo; 7,06:1 / 4,57:1 sobre vidrio |
 | **Active (pressed)** | Primario: fondo `--accent-primary` (vuelve) + `translateY(1px)`; secundario: fondo `--bg-surface` + borde 2 px | — | Desplazamiento de 1 px | Sin cambio de tamaño |
 | **Disabled** | Fondo `--bg-surface`, borde `--border-subtle`, texto `--text-secondary`, `cursor: not-allowed`, sin sombra | — | `aria-disabled="true"` + `cursor` | No se aplica `opacity` (rompe el contraste); WCAG exime el contraste de componentes inactivos, pero se mantiene ≥7:1 |
-| **Loading** | Botón: etiqueta "Enviando…" + indicador de 16 px con `aria-hidden`; región `role="status"` con el texto | `--duration-*` (el spinner puede rotar; ver reduced-motion) | Texto + `aria-busy` | El botón pasa a `aria-disabled="true"` y se ignoran activaciones: impide el doble envío sin perder el foco (nunca `disabled` en un botón enfocado) |
+| **Loading** | Botón: etiqueta "Enviando…" + indicador de 16 px con `aria-hidden`, `min-w-44` para no mover el layout; región `role="status"` con el texto | `--duration-*` (el spinner puede rotar; ver reduced-motion) | Texto + `aria-busy` | El botón pasa a `aria-disabled="true"` y se ignoran activaciones: impide el doble envío sin perder el foco (nunca `disabled` en un botón enfocado) |
 | **Error** | Borde 2 px `--accent-text`, icono `alert`, mensaje `--text-xs` bajo el campo, fondo del campo `--bg-surface` | `--accent-text` | Icono + texto + `aria-invalid` + `aria-describedby` | Nunca solo color; el mensaje empieza con el nombre del campo cuando aparece fuera de contexto |
-| **Success** | Bloque con fondo `--bg-surface`, borde 1 px `--border-subtle` y **borde izquierdo 4 px `--accent-text`**, icono `check`, título `--text-lg` 600 y cuerpo `--text-base` | `--accent-text` (en claro coincide con el hex de `--accent-primary`) | Icono + título + texto + `role="status"` | Sin verde inventado: el éxito se reconoce por la barra, el icono y el texto |
+| **Success** | Bloque `--bg-surface`, borde 1 px `--border-subtle`, **borde izquierdo 2 px `--accent-text`**, radio `--radius-card`, icono `check`, título `--text-lg` 600 y cuerpo `--text-base` | `--accent-text` (en claro coincide con el hex de `--accent-primary`) | Icono + título + texto + `role="status"` | Sin verde inventado: el éxito se reconoce por la barra, el icono y el texto |
 | **Info** | Igual que success con icono `info` y sin barra de acento | — | Icono + texto | Para notas de privacidad y avisos |
 | **Selección** | `::selection` con fondo `--accent-primary` y color `--accent-on-strong` | — | — | 10,26:1 |
-| **Actual (nav)** | Texto `--text-primary`, subrayado 2 px `--accent-text` y `aria-current="page"` | `--accent-text` | Subrayado + atributo | No se usa solo negrita |
+| **Actual (nav)** | Píldora `--bg-surface` + borde `--glass-border` + `--text-primary` 600 y `aria-current="page"` | `--glass-border` | `aria-current` + peso + fondo | No se usa solo color; el anillo de foco de la nav tiene `gap` de 8 px para no tocar al vecino |
 
 ---
 
@@ -470,14 +494,16 @@ No hay CV en HTML (el CV es un PDF con URL estable). La impresión se especifica
 2. Usar `--accent-primary` como texto en tema oscuro o como fondo de una sección completa.
 3. Delimitar un campo con `--border-subtle`.
 4. Dos botones primarios en la misma pantalla o sección.
-5. Texto sobre imagen, degradados, glassmorphism, sombras de color.
-6. Iconos sin nombre accesible cuando son la única etiqueta.
-7. `outline: none` sin sustituto, o foco solo con cambio de color.
-8. Animaciones de entrada, parallax, carruseles, "reveal on scroll".
-9. Tarjetas clicables sin enlace textual dentro (rompe el teclado y el lector).
-10. `[PENDIENTE]` sustituido por texto inventado, testimonios ficticios o métricas no medidas.
-11. Tamaños fuera de la escala tipográfica o de espaciado.
-12. Contenedores que crecen más allá de 1200 px de texto.
+5. Texto sobre imagen, **degradados de color**, sombras de color o `filter: drop-shadow`.
+6. **Glassmorphism fuera de la navbar** (o del chip de estado opcional): tarjetas, formularios, prosa, pie, hero y menú móvil son opacos. También es rechazo usar `backdrop-filter` con `saturate`, `brightness` o `contrast`, o bajar el vidrio de 84 % (claro) / 88 % (oscuro) (`07` §3.4, §3.5).
+7. **Radios fuera de la escala** 12/16/20/`full` (o 4 px en el checkbox): cualquier `rounded-[2px]`, `rounded-[10px]`, `rounded-3xl` o radio mezclado en el mismo borde (`07` §2.1).
+8. Iconos sin nombre accesible cuando son la única etiqueta.
+9. `outline: none` sin sustituto, foco solo con cambio de color, o un `border-radius` forzado en la regla de foco que recorte el anillo.
+10. Animaciones de entrada, parallax, carruseles, "reveal on scroll", animar `opacity` de texto o el fondo del vidrio.
+11. Tarjetas clicables sin enlace textual dentro (rompe el teclado y el lector).
+12. `[PENDIENTE]` sustituido por texto inventado, testimonios ficticios o métricas no medidas.
+13. Tamaños fuera de la escala tipográfica o de espaciado.
+14. Contenedores que crecen más allá de 1024 px de texto.
 
 ---
 
@@ -488,5 +514,41 @@ No hay CV en HTML (el CV es un PDF con URL estable). La impresión se especifica
 | Todos los pares de la tabla §3.4 con ratio correcto | Recalcular con axe/contrast-checker sobre los hex de `tokens.json` | `qa` |
 | Ningún hex fuera de `tokens.json` en `src/` | `grep -RInE "#[0-9a-fA-F]{6}" src --include=*.css --include=*.tsx` → solo `tokens.css` | `frontend` + `revisor` |
 | Escala tipográfica y de espaciado respetada | Revisión de utilidades Tailwind; prohibido `text-[..]`, `p-[..]` | `revisor` |
-| Contraste real en navegador | axe DevTools + Lighthouse en las 7 rutas, ambos temas | `qa` |
+| **Glass solo en navbar** | `grep -rn "backdrop-blur\|backdrop-filter" src` → únicamente `.glass-surface` / `.glass-pill` en `base.css` y su uso en `Header.tsx` | `revisor` |
+| **Sin vidrio en superficies de texto** | Inspección de `ProjectCard`, `ServiceCard`, formulario, `Footer`, prosa y `.mobile-menu`: fondo opaco y borde `--border-strong` o `--border-subtle` | `qa` |
+| **Umbrales del vidrio** | Comprobar `--glass-bg` 84 / 88 % y `--glass-border` 80 % en `tokens.css`; medir G1–G16 con cuentagotas en el peor caso (`07` §3.3) | `qa` |
+| **Radios en escala** | `grep -rnE "rounded-\[|radius-(xs|md|lg)" src` → sin `rounded-[2px]` en componentes; solo `rounded-control|card|card-lg|full|sm` | `revisor` |
+| **Sin `--shadow-xs` en cabecera** | `grep -rn "shadow-xs\|shadow-sm\|shadow-md" src` → sin usos; la cápsula usa `shadow-elevated` | `revisor` |
+| **Hero 7/5 desde `lg`** | Inspección a 768, 1024 y 1280 px: una columna hasta 1023 y dos columnas 7/5 desde 1024 | `qa` |
+| **Navegación en `lg`** | A 768 px el botón "Menú" y el `<dialog>` son la navegación; a 1024 px la nav completa es visible | `qa` |
+| Contraste real en navegador | axe DevTools + Lighthouse en las 9 rutas, ambos temas | `qa` |
 | Sin FOUC | Ver procedimiento en `06-handoff-frontend.md` §7 | `qa` |
+
+---
+
+## 16. Precedencia y alineación con `07` y con `06-rediseno-visual.md`
+
+**Cadena de autoridad (una sola verdad, sin excepciones):**
+
+1. `05-accesibilidad.md` — manda en accesibilidad (contraste, foco, teclado, objetivos, movimiento reducido).
+2. `07-bento-glass.md` — **especificación de detalle del rediseño**: redefine radios (12/16/20/`full`), sombras (`control`/`elevated`), glass de la navbar, `--shadow-*` como vocabulario, hero 7/5 y breakpoint de navegación `lg`.
+3. **`01-sistema-visual.md` (este documento)** — base del sistema: principios, 14 hex canónicos, tipografía, espaciado, estados, tema, impresión, anti-patrones.
+4. `tokens.json` — manda en **valores** concretos; cualquier valor que no esté allí no existe.
+5. `03-paginas-y-componentes.md` — composición por pantalla y componentes; consume lo que fijan 01, 05 y 07.
+
+**Regla de desempate:** si `01` y `07` discrepan en un valor del rediseño, gana `07`; si discrepan en un principio o en un color canónico, gana `01`; si el conflicto es de accesibilidad, gana `05`.
+
+**Sustitución consumada:** `07` §8 declaraba sustituir cuatro reglas de la versión 1.0 (radio máximo de 8 px, prohibición de glassmorphism, prohibición de `backdrop-blur` de `06` §4.1 y `transition-all` de `01` §10). Las cuatro están ya **integradas** en `01` v2.0 (§7, §14.6, §10) y en `06` v1.2 (§4.1): la sustitución queda consumada y no existen dos verdades. `07` no se modifica; sigue siendo el documento de detalle y la referencia de `qa`/`revisor` para medir.
+
+**Tabla de sustituciones que esta versión asume de `07`:**
+
+| Regla de `01` v1.0 | Estado en v2.0 | Referencia |
+|---|---|---|
+| "Máximo 8 px salvo `full`" | Sustituida: 12/16/20/`full` (4 px solo checkbox) | `07` §2.1, este §7 |
+| "Prohibido glassmorphism" (§7 y §14.5) | Sustituida: glass solo en navbar y chip opcional ≤ 24 caracteres | `07` §3, este §7 y §14.6 |
+| "Cabecera opaca con borde `--border-subtle` y `--shadow-xs`" | Sustituida: cápsula flotante de vidrio con `--shadow-elevated`, 8 px de aire superior | `07` §4.1, este §3.5 |
+| "Hero 2 columnas desde `xl` (1280)" | Sustituida: 2 columnas 7/5 desde `lg` (1024) | `07` §4.2, este §6.2 |
+| "`transition: all` prohibido" | Acotada: permitida solo en `.lift` | `07` §5, este §10 |
+| Contenedor 1200 px | Implementado 1024 px (`max-w-5xl`) | `07` §10.1, este §6.1 |
+
+**Divergencias de contrato declaradas por la revisión (`docs/review/05-revision-rediseno.md` §"Divergencias de contrato"):** las filas 5 (documentos `01`/`03`) quedan **cerradas con esta revisión 2.0 de `01` y 2.0 de `03`**. Las filas 1–4 (`D-RV-09` hover con desplazamiento, `D-RV-11`/`AC-RV-05` sombra nueva, `D-RV-02` vidrio en el menú móvil, `06` §3.3 rejilla de proyectos 2–3 columnas) **son de `producto`**: `docs/requirements/06-rediseno-visual.md` todavía las describe de forma distinta a lo implementado y a `07`. `diseno` no puede editar `docs/requirements/`: la propuesta de redacción está en el reporte de esta ronda y queda pendiente de que `producto` la aplique. Mientras no se aplique, **manda `07`** para el detalle y este §16 para la precedencia.

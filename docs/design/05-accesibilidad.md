@@ -1,11 +1,13 @@
 # 05 · Accesibilidad (WCAG 2.2 AA)
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
-**Autor:** `diseno` · **Estado:** propuesto
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.2 · **Fecha:** 2026-12-13
+**Autor:** `diseno` · **Estado:** vigente
 **Requisito que implementa:** NFR-02 (WCAG 2.2 AA en todas las páginas: contraste 4,5:1, foco visible, teclado completo, objetivos táctiles ≥ 24×24 px, landmarks, jerarquía de encabezados, `prefers-reduced-motion`, zoom 200 % sin pérdida de contenido).
 **Vinculante también por:** ADR-009 (patrones obligatorios), US-02, US-07, US-09, US-11, US-12, `03-contratos-api.md` (formulario).
 
 > **Revisión 1.1 (2026-12-13).** Sincronización con la implementación: al navegar entre rutas en cliente el foco va a `main#contenido` (no al `<h1>`) y se anuncia la página con `role="status"` ("Página cargada: {h1}"). Se actualiza A11Y-KBD-10 y el guion de §13.1. El resto de criterios no cambia.
+>
+> **Revisión 1.2 (2026-12-13).** Corrección puntual tras el rediseño Bento + glass: A11Y-KBD-02 ya no exige `--shadow-sm` en el skip link (ni existe ni es necesaria: el borde de foco de 2 px basta y la escala de sombras vigente es `--shadow-control` / `--shadow-elevated`, ver `01` §7 y `07` §2.2). No cambia ningún criterio WCAG, ni radios, ni objetivos táctiles. Los pares de contraste del vidrio se verifican en `07` §3.3 (G1–G16) y §6.1.
 
 > Este documento no es una recomendación: cada fila es un criterio de aceptación que `qa` puede verificar sin interpretar. Si un criterio no se puede verificar, es un defecto de esta especificación: se devuelve a `diseno`.
 
@@ -45,7 +47,7 @@
 | ID | Criterio de aceptación | SC | Verificación |
 |---|---|---|---|
 | A11Y-KBD-01 | El primer elemento enfocable es "Saltar al contenido"; al activarlo, el foco va a `<main>` y el siguiente `Tab` entra en el contenido | 2.4.1, 2.4.3 | `Tab` desde la barra de direcciones; observar el foco |
-| A11Y-KBD-02 | El skip link es visible al enfocarlo (no solo para lectores): aparece arriba a la izquierda, fondo `--bg-primary`, borde 2 px, `--shadow-sm` | 2.4.7 | Captura con foco + sin foco |
+| A11Y-KBD-02 | El skip link es visible al enfocarlo (no solo para lectores): aparece arriba a la izquierda, fondo `--bg-primary`, borde 2 px `--focus-ring`, sin sombra | 2.4.7 | Captura con foco + sin foco |
 | A11Y-KBD-03 | Todo elemento interactivo es alcanzable y operable con teclado (enlaces, botones, radios, select, checkbox, textarea) | 2.1.1 | Recorrido completo con `Tab`/`Shift+Tab` en las 9 rutas |
 | A11Y-KBD-04 | El foco visible usa `outline: 2px solid var(--focus-ring); outline-offset: 2px` en todos los enfocables, en ambos temas; nunca `outline: none` sin sustituto | 2.4.7, 1.4.11 | Inspección CSS + captura de cada control enfocado |
 | A11Y-KBD-05 | El foco nunca queda oculto por la cabecera fija: `html { scroll-padding-top: calc(var(--header-height) + var(--space-4)) }` | 2.4.11 | Tabulación con scroll; el elemento enfocado siempre es visible completo |

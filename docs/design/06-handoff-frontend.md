@@ -1,11 +1,13 @@
 # 06 · Handoff para `frontend`
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
-**Autor:** `diseno` · **Estado:** propuesto
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.2 · **Fecha:** 2026-12-13
+**Autor:** `diseno` · **Estado:** vigente (alineado con la implementación de `feat/bento-glass-redesign`)
 **Para:** `frontend` (implementación), `revisor` (criterios de rechazo), `qa` (verificación visual).
-**Vinculante:** `docs/design/tokens.json` + `01-sistema-visual.md`. Los valores salen de ahí; este documento explica cómo llevarlos al código sin inventar.
+**Vinculante:** `docs/design/tokens.json` v1.2.0 + `01-sistema-visual.md` v2.0 + `07-bento-glass.md` (detalle del rediseño). Los valores salen de ahí; este documento explica cómo llevarlos al código sin inventar.
 
 > **Revisión 1.1 (2026-12-13).** Sincronización documental con la implementación cerrada. Cambian cifras y estados, no decisiones de diseño: (1) presupuesto de JS inicial **110 KB gzip por ruta** (ADR-015) con la medición real de 105,5 KB; (2) estado de éxito que conserva la cabecera y el `<h1>`; (3) una sola región `alert` activa; (4) honeypot fuera de pantalla (nunca `display:none`); (5) cambio de tema sin transición de color; (6) anuncio y foco al cambiar de ruta. El detalle verificable está en §16.
+>
+> **Revisión 1.2 (2026-12-13) — cierre de la deriva con el rediseño.** Se actualizan solo los valores y listas que el rediseño dejó obsoletos, sin cambiar la estructura del handoff: (1) radios `--radius-control|card|card-lg` y sombras `--shadow-control|elevated` en el `@theme`; (2) contenedor de 1024 px (`max-w-5xl`); (3) `backdrop-blur` deja de estar prohibido **en `.glass-surface` / `.glass-pill`** y sigue prohibido en cualquier otro elemento; (4) las utilidades permitidas son `rounded-control|card|card-lg|full|sm` y `shadow-control|elevated`. Detalle visual en `07` §2 y §7.1.
 
 ---
 
@@ -127,10 +129,11 @@ Skeleton de referencia (solo el mapeo; el resto de `@theme` sale de `tokens.json
   --text-4xl: clamp(2rem, 1.45rem + 2.7vw, 3.5rem);
   --text-5xl: clamp(2.25rem, 1.5rem + 3.6vw, 4rem);
 
-  --radius-xs: 2px;
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --radius-card-lg: 1.25rem;
   --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-full: 9999px;
 
   --breakpoint-xs: 22.5rem;
   --breakpoint-sm: 30rem;
@@ -140,7 +143,7 @@ Skeleton de referencia (solo el mapeo; el resto de `@theme` sale de `tokens.json
   --breakpoint-2xl: 90rem;
   --breakpoint-3xl: 120rem;
 
-  --container-page: 75rem;
+  --container-page: 64rem;
   --container-narrow: 48rem;
   --container-form: 40rem;
   --container-prose: 68ch;
@@ -150,7 +153,9 @@ Skeleton de referencia (solo el mapeo; el resto de `@theme` sale de `tokens.json
 Notas:
 
 - **Espaciado:** se conserva la escala dinámica de Tailwind (`--spacing: 0.25rem`), que coincide exactamente con la escala de 4 px de `tokens.json`. No se redefinen claves de espaciado y no se usan valores arbitrarios.
-- **Sombras:** `--shadow-xs|sm|md` se declaran dos veces (`:root` y `[data-theme="dark"]`) con los valores de `tokens.json`; Tailwind genera `shadow-xs`, `shadow-sm`, `shadow-md`.
+- **Radios:** los vigentes son `--radius-control` (12 px), `--radius-card` (16 px), `--radius-card-lg` (20 px), `--radius-sm` (4 px, solo checkbox y código en línea) y `--radius-full` (píldoras y cápsula). `--radius-xs/md/lg` (2/6/8 px) son legado y no se aplican a componentes nuevos (`07` §2.1).
+- **Sombras:** `--shadow-control` y `--shadow-elevated` se declaran por tema con los valores de `tokens.json`; el valor crudo vive en `--elevation-control` / `--elevation-elevated` y se mapea con `@theme inline` (`07` §2.5). `--shadow-xs/sm/md` son legado y no se usan en componentes.
+- **Contenedor:** `--container-page` vale **1024 px** (`max-w-5xl`), no 1200: es el contenedor de la implementación y sobre él se calcula el hero 7/5 (`07` §10.1).
 - **Line-height:** no se ata al tamaño. Los roles tipográficos usan utilidades `leading-*` y `tracking-*` según la tabla §4.3 de `01-sistema-visual.md`.
 - **Z-index:** `--z-*` no genera utilidades; se usa `class="z-sticky"` solo si se declara `--z-sticky` en `@theme` como `--z-index-sticky`. Alternativa aceptada: clases propias en `base.css` (`.z-header`, `.z-dialog`). Escoger una y documentarla.
 
@@ -162,15 +167,15 @@ Notas:
 | Tipografía | `font-sans`, `font-mono`, `text-2xs`…`text-5xl`, `font-normal/medium/semibold/bold`, `leading-none/tight/snug/normal/relaxed`, `tracking-tighter/tight/snug/normal/wide`, `tabular-nums`, `text-balance`, `text-pretty` |
 | Espaciado | `p-*`, `px-*`, `py-*`, `m-*`, `gap-*`, `space-y-*` con los pasos `0,1,2,3,4,5,6,8,10,12,16,20,24` |
 | Layout | `max-w-page`, `max-w-narrow`, `max-w-form`, `max-w-prose`, `grid-cols-4/8/12`, `col-span-*`, `flex`, `items-*`, `justify-*`, `sticky`, `relative` |
-| Radio/sombra | `rounded-xs/sm/md/lg/full`, `border`, `border-2`, `shadow-xs/sm/md` |
+| Radio/sombra | `rounded-control`, `rounded-card`, `rounded-card-lg`, `rounded-full`, `rounded-sm` (checkbox), `border`, `border-2`, `shadow-control`, `shadow-elevated` |
 
-**Prohibido:** valores arbitrarios (`text-[15px]`, `p-[18px]`, `bg-[#880000]`, `w-[37%]`, `z-[9999]`), `dark:`, `!important`, `style={{}}` con color, `opacity-*` sobre texto atenuado, `filter`/`backdrop-blur`.
+**Prohibido:** valores arbitrarios (`text-[15px]`, `p-[18px]`, `bg-[#880000]`, `w-[37%]`, `z-[9999]`), `dark:`, `!important`, `style={{}}` con color, `opacity-*` sobre texto atenuado, `filter` y `backdrop-blur` **fuera de `.glass-surface` / `.glass-pill`**. Los radios `rounded-xs/md/lg` y las sombras `shadow-xs/sm/md` son legado: no se usan en componentes nuevos (`01` §7, `07` §2.1–§2.2).
 
 Si un diseño "necesita" un valor fuera de la lista, **es un defecto de la especificación**: se reporta a `diseno`, no se improvisa.
 
 ### 4.2 Clases propias permitidas (definidas una sola vez en `base.css`)
 
-`.skip-link`, `.container-page`, `.prose`, `.ui-transition`, `.link-hover`, `.sr-only` (la de Tailwind sirve), `.focus-ring` (aplicada a `:focus-visible` global). Nada más.
+`.skip-link`, `.container-page`, `.prose`, `.ui-transition`, `.link-hover`, `.sr-only` (la de Tailwind sirve), `.focus-ring` (aplicada a `:focus-visible` global), `.glass-surface`, `.glass-pill`, `.hero-grid`, `.project-visual`, `.pulse-dot`, `.service-card`, `.lift`, `.control`, `.mobile-menu`, `.elevated`, `.scroll-locked`. Nada más. Las nuevas se definen una sola vez en `base.css` dentro de `@layer components` y se listan en `07` §7.1.
 
 ---
 
@@ -230,11 +235,10 @@ Regla: **no** se crean props de estilo (`className` se acepta solo para layout, 
 :focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-  border-radius: inherit;
 }
 ```
 
-No se declara foco por componente salvo que el elemento tenga `overflow: hidden` (en ese caso, el anillo se dibuja en el contenedor padre).
+**Sin `border-radius` en la regla de foco:** el `outline` sigue el radio propio del elemento (píldora, cápsula, tarjeta). Forzar un radio en el foco afeitaría la cápsula y las píldoras; es un rechazo (`07` §6.2). No se declara foco por componente salvo que el elemento tenga `overflow: hidden` (en ese caso, el anillo se dibuja en el contenedor padre) — y la cápsula de la cabecera **no** usa `overflow: hidden` precisamente para evitarlo.
 
 ---
 
@@ -328,11 +332,11 @@ Prohibido: duplicar textos en componentes, concatenar strings de negocio ("+ 3 a
 
 | Uso | `width`/`height` | `sizes` | `loading` | `fetchpriority` |
 |---|---|---|---|---|
-| Retrato del hero (≥1280) | 800×1000 | `(min-width: 1280px) 420px, 280px` | `eager` | `low` |
-| Retrato de "Sobre mí" | 640×800 | `(min-width: 768px) 240px, 280px` | `lazy` | — |
-| Portada en tarjeta | 1280×720 | `(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw` | `lazy` | — |
-| Portada de caso | 1280×720 | `(min-width: 1024px) 768px, 100vw` | `eager` | `high` (es el LCP de esa ruta) |
+| Retrato de "Sobre mí" (único retrato del sitio) | 640×800 | `(min-width: 1024px) 280px, 240px` | `lazy` | — |
+| Portada de caso (solo `/proyectos/<slug>/`) | 1280×720 | `(min-width: 1024px) 768px, 100vw` | `eager` | `high` (es el LCP de esa ruta) |
 | Captura en caso | 1280×800 | `(min-width: 1024px) 768px, 100vw` | `lazy` | — |
+
+- **El hero no lleva imagen**: su visual es CSS decorativo (`aria-hidden`) con la ventana de código. Las tarjetas del listado tampoco usan portada: llevan cabecera geométrica CSS (`07` §4.2, §4.4).
 
 - `vite-imagetools`: AVIF + WebP, anchos `[320, 640, 960, 1280]`, calidad 55–65 (ADR-014). Siempre `width`/`height` explícitos.
 - `decoding="async"` en todas; `alt` desde el contenido; nunca `alt` generado con el título del proyecto.

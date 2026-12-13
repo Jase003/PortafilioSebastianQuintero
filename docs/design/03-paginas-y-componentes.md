@@ -1,10 +1,20 @@
 # 03 · Páginas y componentes
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
-**Autor:** `diseno` · **Estado:** propuesto
-**Depende de:** `01-sistema-visual.md` y `tokens.json` (valores), `docs/architecture/01-stack.md` (rutas y estructura), `02-modelo-datos.md` §10 (campos de contenido), `03-contratos-api.md` (formulario), `05-plan-implementacion.md` (H0–H7).
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 2.0 · **Fecha:** 2026-12-13
+**Autor:** `diseno` · **Estado:** vigente (alineado con la implementación de `feat/bento-glass-redesign`)
+**Depende de:** `01-sistema-visual.md` v2.0 y `tokens.json` v1.2.0 (valores), `07-bento-glass.md` (**especificación de detalle del rediseño; prevalece en composición y valores de componente**), `docs/architecture/01-stack.md` (rutas y estructura), `02-modelo-datos.md` §10 (campos de contenido), `03-contratos-api.md` (formulario), `05-plan-implementacion.md` (H0–H7).
 
 > **Revisión 1.1 (2026-12-13).** Sincronización con la implementación: el estado de éxito del formulario sustituye solo al formulario y conserva la cabecera y el `<h1>` de la página. Sin cambios en rutas, jerarquía ni componentes.
+>
+> **Revisión 2.0 (2026-12-13) — cierre de `REV-RV-04`.** Se actualizan las especificaciones que contradecían lo implementado, **sin cambiar la estructura de contenido, la jerarquía de encabezados, los textos ni las rutas**:
+>
+> 1. **`Header`** deja de ser barra opaca con borde inferior y `--shadow-xs`: es una **cápsula flotante de vidrio**, sticky, con 8 px de aire superior, radio `full` y `--shadow-elevated`; navegación completa en **`lg` (1024 px)** y menú `<dialog>` por debajo (§3.2, §5.1).
+> 2. **`MobileMenu`** es el panel `.mobile-menu`: diálogo centrado, opaco, radio 20 px, borde `--border-strong` y sombra `--shadow-elevated`; el velo es `--overlay-scrim` sin blur (§3.3).
+> 3. **`Button`** pasa a radio 12 px (`--radius-control`), alto mínimo 44 px y elevación de 2 px en hover (`.lift`); **`Card`** a radio 16 px (`--radius-card`) con borde, hover de borde/sombra y padding 24–32 px; **badges y píldoras** a `--radius-full` (§5.2).
+> 4. **Hero** en 2 columnas 7/5 desde `lg` (no desde 1280), sin retrato: el visual es una ventana de código decorativa; **proyectos en 2 columnas** también en `xl` (§4.1, §4.2).
+> 5. Añadidos los patrones Bento ("Cómo trabajo" 5/4/3, servicios 2×2, cabecera geométrica de proyecto) como referencia a `07`, sin duplicar su especificación numérica.
+>
+> **Precedencia:** `05-accesibilidad.md` → `07-bento-glass.md` (detalle) → `01-sistema-visual.md` v2.0 (base) → `tokens.json` (valores) → este documento (composición). Si este documento y `07` difieren en un valor de componente, gana `07`.
 
 ---
 
@@ -30,8 +40,8 @@ Regla de acción primaria: **un solo control con relleno `--accent-primary` por 
 
 | Ubicación | Enlaces | Etiqueta accesible |
 |---|---|---|
-| Cabecera (≥1024) | Inicio, Proyectos, Sobre mí, Servicios, Contacto | `nav aria-label="Principal"` |
-| Diálogo móvil (<1024) | Los mismos + Descargar CV | `nav aria-label="Principal"` (única expuesta a la vez) |
+| Cápsula de cabecera (≥1024) | Inicio, Proyectos, Sobre mí, Servicios, Contacto | `nav aria-label="Navegación principal"` |
+| Diálogo móvil (<1024) | Los mismos + Descargar CV | `nav aria-label="Navegación móvil"` (solo una expuesta a la vez: la otra está en `display:none` o dentro de un `<dialog>` cerrado) |
 | Pie | Inicio, Proyectos, Sobre mí, Servicios, Contacto, Privacidad | `nav aria-label="Navegación del pie"` |
 | Pie · profesional | GitHub, LinkedIn, WhatsApp (si existe), Instagram (si existe), Email, CV | `<ul>` sin `nav` (no es navegación del sitio) |
 
@@ -96,43 +106,54 @@ Sin JS, los parámetros se leen en el build si la página se prerenderiza por ru
 
 ```text
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
-<header class="site-header">  …  </header>
+<header class="site-header">  …cápsula de vidrio…  </header>
 <main id="contenido" tabindex="-1">  …  </main>
 <footer class="site-footer">  …  </footer>
-<dialog id="menu-principal">  …  </dialog>   (solo <1024)
+<dialog id="menu-movil">  …  </dialog>   (solo <1024)
 ```
 
 Un solo `<main>` por página, un solo `<h1>`, `<header>`/`<footer>` de nivel sitio (no dentro de `<main>`).
 
 ### 3.2 Cabecera
 
+La cabecera es una **cápsula flotante de vidrio** (único `backdrop-filter` del sitio). Detalle exacto en `07-bento-glass.md` §4.1; esta tabla fija el comportamiento y lo que no se negocia.
+
 | Aspecto | Especificación |
 |---|---|
-| Posición | `position: sticky; top: 0`, `z-index: var(--z-sticky)`, fondo `--bg-primary` opaco (sin desenfoque) |
-| Alto | 64 px (<1024) / 72 px (≥1024); `--header-height` |
-| Borde | `1px solid var(--border-subtle)` abajo; con scroll, se permite `--shadow-xs` |
-| Contenido | Marca (nombre) · nav · botón de tema · enlace CV · botón "Menú" (<1024) |
-| Separación | `display:flex; align-items:center; justify-content:space-between; gap: var(--space-6)` |
-| Marca | Enlace a `/` con `Profile.fullName`, `--text-base` 600, `--text-primary`. Sin logo gráfico: el nombre es la marca |
-| Enlace activo | `aria-current="page"` + subrayado 2 px `--accent-text` con `text-underline-offset: 0.5em` |
-| Enlaces de nav | Alto efectivo ≥44 px (`padding-block: var(--space-3)`), `--text-base` 500 |
-| Enlace CV | Secundario con icono `download`; texto visible "CV", nombre accesible completo |
-| Botón de tema | 44×44, icono 20 px, `--text-primary`, hover `--bg-surface` |
-| Botón de menú | 44×44 con texto "Menú" + icono `menu`; `aria-expanded`, `aria-controls="menu-principal"` |
+| Posición | `<header class="sticky top-0 z-20 px-5 pt-2 sm:px-8">`; la cápsula queda a **8 px** del borde superior y no se pega al borde |
+| Forma | Cápsula `rounded-full glass-surface`; `mx-auto w-full max-w-5xl` (1024 px, igual que `Container`); `px-2 sm:px-3 lg:px-4`; **sin `overflow: hidden`** para que el foco no se recorte |
+| Material | Fondo `--glass-bg` —alfa de `--bg-primary`: blanco 84 % en claro, `#0A0A0A` al 88 % en oscuro—, borde 1 px `--glass-border`, `backdrop-filter: blur(12px)` y sombra `--shadow-elevated` |
+| Fallback | Sin `backdrop-filter`, sin `color-mix`, con `prefers-contrast: more`, `prefers-reduced-transparency` o `forced-colors`: fondo opaco `--bg-primary`, borde `--border-strong`, sin blur ni sombra (`07` §3.2) |
+| Alto | Cápsula 56 px (`h-14`) por debajo de `lg`; 64 px (`lg:h-16`) desde 1024. `--header-height` sigue siendo 64 / 72 px = 8 px de aire + cápsula |
+| Borde inferior | **No hay borde de cabecera**: la separación la producen el aire, el radio de píldora, el borde del vidrio y la sombra |
+| Contenido <1024 | Marca · toggle de tema (44×44) · botón "Menú" (`min-h-11`, `rounded-control`, `border-glassline`) |
+| Contenido ≥1024 | Marca · nav principal (5 enlaces) · toggle de tema · enlace CV |
+| Marca | Enlace a `/` con `site.name`, `--text-sm` 600, `--text-primary`; subtítulo "/ desarrollador web" oculto por debajo de `sm`; `truncate` como red de seguridad. Sin logo gráfico |
+| Enlaces de nav | `min-h-11` (44 px), `rounded-full`, `px-3`, `text-sm` 500, `--text-primary` en hover con fondo `--bg-surface`; `gap` de 8 px para que el anillo de foco no toque al vecino |
+| Enlace activo | Píldora `--bg-surface` + borde `--glass-border` + 600, con `aria-current="page"` (lo aporta `NavLink`). **No** se usa subrayado de 2 px como señal principal ni el color como única señal |
+| Enlace CV | Secundario: `min-h-11`, `rounded-control`, `border-glassline`, texto visible "CV", nombre accesible "Descargar CV en PDF". **Nunca** botón de acento |
+| Botón de tema | 44×44, `rounded-control`, `border-glassline`, icono 20 px, hover `--bg-surface`, `aria-pressed` |
+| Botón de menú | `min-h-11`, `rounded-control`, `border-glassline`, texto "Menú" + icono `menu`; `aria-expanded` y `aria-controls="menu-movil"`; visible solo por debajo de `lg` |
+| Scroll | Sin JS y sin cambio de estado: el vidrio, el borde, el radio y la sombra son constantes; la cápsula no se encoge ni cambia de opacidad. El contenido pasa por debajo y el blur lo insinúa |
+| Anclas | `html { scroll-padding-top: calc(var(--header-height) + 1rem) }`: la cápsula no tapa `#contenido` |
+| Z-index | `z-20` (= `--z-sticky`); sin valores arbitrarios |
 | Desbordamiento | Nunca. Si a 1024 px no cabe, el corte a menú móvil está mal calculado: es un error de implementación, no una excusa para reducir tipografía |
 
-### 3.3 Menú móvil (`<dialog>` nativo)
+**Estados de la cabecera:** reposo (vidrio + sombra constante), foco visible en cada enlace/control (anillo 2 px + offset 2 px sobre vidrio: 7,06:1 claro / 4,57:1 oscuro), activo (`aria-current` + píldora), hover solo en `@media (hover: hover)`.
+
+### 3.3 Menú móvil (`<dialog>` nativo, `.mobile-menu`)
 
 | Aspecto | Especificación |
 |---|---|
-| Elemento | `<dialog id="menu-principal" aria-label="Menú principal">` abierto con `showModal()` (foco atrapado y `Escape` nativos) |
-| Disposición | Panel a pantalla completa bajo la cabecera, fondo `--bg-primary`, velo `--overlay-scrim` en `::backdrop` |
-| Contenido | Botón "Cerrar" (44×44, arriba a la derecha) · enlaces de la nav con separadores de 1 px `--border-subtle`, alto 56 px cada uno · enlace "Descargar CV en PDF" (secundario, ancho completo) · correo directo |
-| Apertura | Foco al primer enlace (no al contenedor); `aria-expanded="true"` en el botón que lo abrió |
-| Cierre | `Escape`, botón "Cerrar" o clic en el velo → foco vuelve al botón "Menú" |
-| Scroll | Se bloquea el scroll del documento mientras está abierto; se restaura al cerrar |
-| Responsive | Solo existe por debajo de 1024 px; a ≥1024 la nav del header se muestra y el diálogo permanece sin abrir (fuera del árbol de accesibilidad) |
-| Sin JS | No se abre; la navegación del pie cubre el caso |
+| Elemento | `<dialog id="menu-movil" aria-label="Menú de navegación">` abierto con `showModal()` (foco atrapado y `Escape` nativos); el botón que lo abre lleva `aria-controls="menu-movil"` y `aria-expanded` |
+| Disposición | Panel flotante centrado (`width: min(100% - 2rem, 24rem)`, `margin: 5rem auto auto`, `max-height: calc(100dvh - 6rem)`, `overflow-y: auto`), **opaco** (`--bg-primary`), radio 20 px (`--radius-card-lg`), borde `--border-strong`, sombra `--shadow-elevated`. **Sin `backdrop-filter`**: el panel no es vidrio (`07` §3.5) |
+| Velo | `::backdrop { background: var(--overlay-scrim) }`; sin blur (rendimiento y contraste medible) |
+| Contenido | Botón "Cerrar" 44×44 arriba a la derecha · enlaces de la nav con separadores de 1 px `--border-subtle`, alto mínimo 48 px · enlace "Descargar CV en PDF" (secundario, ancho completo) · correo directo |
+| Apertura | Foco al primer enlace de navegación (no al panel); `aria-expanded="true"` en el botón |
+| Cierre | `Escape`, "Cerrar" o clic en el velo → foco vuelve al botón "Menú". Al cruzar `lg`, el diálogo se cierra solo |
+| Scroll | Clase `.scroll-locked { overflow: hidden }` en `<html>`; se retira al cerrar. **Prohibido** `style` inline |
+| Responsive | Solo existe por debajo de 1024 px; a ≥1024 la nav del header se muestra y el diálogo no se abre ni queda en el árbol de accesibilidad |
+| Sin JS | No se abre (el `<dialog>` no se muestra); la navegación del pie cubre el caso |
 
 ### 3.4 Pie
 
@@ -179,7 +200,7 @@ HERO
   [ Hablemos ]           ← secundario, ancho completo
   ↓ Descargar CV en PDF  ← enlace de texto con icono
   · Disponible para [PENDIENTE: disponibilidad]
-  [retrato 4:5, 280 px, después de los CTA, eager + fetchpriority low]
+  [visual decorativo: ventana de código CSS, aria-hidden, después de los CTA]
 ====================================================
 PRUEBA DE OFICIO (fondo --bg-surface)
   H2: "Cómo está hecho este sitio"
@@ -191,7 +212,7 @@ PRUEBA DE OFICIO (fondo --bg-surface)
 ====================================================
 PROYECTOS DESTACADOS
   H2: "Proyectos"        enlace: "Ver todos los proyectos →"
-  [ tarjeta ] [ tarjeta ] [ tarjeta ]   (1 col; 2 desde 768)
+  [ tarjeta ] [ tarjeta ] [ tarjeta ]   (1 col; 2 desde 768; nunca 3)
 ====================================================
 CÓMO PUEDO AYUDARTE
   H2: "Cómo puedo ayudarte"
@@ -209,35 +230,39 @@ HABLEMOS (fondo --bg-surface)
 
 **Jerarquía de encabezados:** H1 nombre → H2 "Cómo está hecho este sitio" → H2 "Proyectos" (H3 por tarjeta) → H2 "Cómo puedo ayudarte" (H3 por servicio) → H2 "Hablemos". Sin saltos.
 
+**Composición (rediseño):** el hero, el Bento de "Cómo trabajo", la rejilla de proyectos con cabecera geométrica y el 2×2 de servicios están especificados con clases y medidas en `07` §4.2–§4.7. Esta sección fija el contenido, el orden y la jerarquía; `07` fija la composición visual. **El hero del rediseño no usa retrato**: el visual es una ventana de código decorativa (`aria-hidden`), y el retrato queda reservado a `/sobre-mi/`.
+
 **Responsive**
 
 | Ancho | Cambios |
 |---|---|
-| 320 | Una columna; CTA apilados a ancho completo; retrato 240–280 px; hero sin `100svh` (el contenido manda) |
+| 320 | Una columna; cápsula 56 px con marca + tema + "Menú"; CTA apilados a ancho completo; hero 36 px; hero sin `100svh` (el contenido manda); el visual va debajo de la disponibilidad |
 | 360 | Igual; los dos CTA pueden ir en fila si el texto cabe sin truncar |
-| 768 | Hero con más aire (`--section-gap` 63); CTA en fila; proyectos 2 columnas; retrato 240 px alineado a la izquierda del texto de disponibilidad |
-| 1024 | Nav horizontal; cabecera 72 px; hero 2 columnas (texto 7 / retrato 5) desde 1280 |
-| 1280 | Hero 2 columnas; retrato 400–420 px; proyectos 3 columnas |
-| 1440–1920 | Contenedor 1200 px centrado; escala tipográfica en máximo; sin más columnas |
+| 768 | Hero con más aire; CTA en fila; proyectos 2 columnas; "Cómo trabajo" 2 columnas con la tercera a ancho completo; servicios 2×2; **la nav sigue en el menú móvil** |
+| 1024 | **Nav horizontal y cápsula de 64 px**; **hero en 2 columnas 7/5** (texto / visual); proyectos 2 columnas; servicios 2×2 |
+| 1280 | Sin cambios estructurales: hero 7/5, **proyectos siguen en 2 columnas**; crece el margen |
+| 1440–1920 | Contenedor 1024 px centrado; escala tipográfica en máximo; sin más columnas ni contenido más ancho |
 
 **Estados**
 
 - **Sin proyectos publicados** (RG-01): la sección de proyectos muestra un bloque honesto "El portafolio está en construcción: quedan los primeros casos de estudio en publicación." y un enlace a `/servicios/`. Nunca tarjetas vacías ni proyectos ficticios.
-- **Sin retrato disponible**: se omite la figura; el hero pasa a una columna centrada a la izquierda (no se deja un hueco vacío).
-- **Sin disponibilidad definida**: se omite la línea de disponibilidad.
-- **Carga**: no aplica (HTML pre-renderizado). La única carga es la imagen, con proporción reservada.
+- **Sin retrato disponible** (aplica a `/sobre-mi/`): se omite la figura y el bloque de texto ocupa la columna; no se deja un hueco vacío. El hero no depende de imagen.
+- **Sin disponibilidad definida**: se omite la píldora completa de disponibilidad (no queda un hueco).
+- **Sin CV**: se omite el enlace; `STRICT_CONTENT=1` falla el release (el CV es obligatorio).
+- **Carga**: no aplica (HTML pre-renderizado). La única carga es la del formulario y las imágenes del caso de estudio.
 - **Error**: no aplica (contenido estático).
 
-**Tema:** la prueba de oficio usa `--bg-surface` en ambos temas; el retrato no se filtra. El hero no cambia de composición.
+**Tema:** la prueba de oficio usa `--bg-surface` en ambos temas; el retrato no se filtra. El hero no cambia de composición. La rejilla de puntos del hero se desvanece hacia `--bg-primary`, que en oscuro es `#0A0A0A`.
 
 **Accesibilidad**
 
 - El H1 es el nombre; el rol va en una línea de metadatos (no un encabezado) para no romper la jerarquía.
 - Los dos CTA son enlaces (`<a>`) estilizados como botón, no `<button>`: navegan.
-- El retrato tiene `alt` descriptivo desde `Profile.photo.alt`; si es decorativo, `alt=""` y se omite del flujo visual en móvil.
+- La ventana de código del hero es `aria-hidden="true"`, no es enfocable y no es la única fuente del stack (está en proyectos y habilidades).
+- El retrato de `/sobre-mi/` tiene `alt` descriptivo desde `Profile.photo.alt`; si es decorativo, `alt=""`.
 - La lista de prueba de oficio es un `<dl>`: no crea encabezados falsos y se anuncia como pares término/definición.
 - El enlace de CV anuncia "Descargar CV en PDF (archivo PDF, [PENDIENTE: tamaño])".
-- Ningún texto depende del color: la disponibilidad lleva texto, no solo un punto.
+- Ningún texto depende del color: la disponibilidad lleva texto, no solo un punto; el punto es decorativo y su pulso desaparece con `prefers-reduced-motion`.
 
 ---
 
@@ -261,7 +286,7 @@ FILTROS
   ▸ "Mostrando 3 de 5 proyectos"   (role="status")
 ====================================================
 [ tarjeta proyecto ]
-   portada 16:9
+   cabecera geométrica CSS 5:2 (decorativa, aria-hidden; sin portada en la tarjeta)
    meta: 2025 · Académico
    H2 (enlace): Título del proyecto
    ▸ resumen ≤160
@@ -278,6 +303,8 @@ FILTROS
 
 **Jerarquía:** H1 "Proyectos"; cada tarjeta usa H2 (no H3) porque no hay una sección intermedia que las agrupe. Si en el futuro se agrupan por año, pasarán a H3.
 
+**Nota de implementación (rediseño):** el filtro por tipo se resuelve con un único `<select>` etiquetado (`control min-h-11 rounded-control border border-line-strong bg-surface px-4 py-2.5 text-base`) y el contador en `role="status"`. El campo por tecnología del wireframe se añadirá, si `producto` lo mantiene, como segundo `<select>` nativo con `<label>` visible; nunca como chips inventados. Los estilos de los controles de filtro son los de `07` §4.5.
+
 **Responsive**
 
 | Ancho | Columnas | Notas |
@@ -285,7 +312,10 @@ FILTROS
 | 320 | 1 | Tarjeta a sangre del contenedor; enlaces apilados con 44 px de alto |
 | 768 | 2 | Filtros en una fila (fieldset + select) |
 | 1024 | 2 | Filtros alineados a la izquierda del título, misma línea si cabe |
-| 1280 | 3 | Tercera columna; las tarjetas mantienen 16:9 y no superan 380 px de ancho |
+| 1280 | 2 | **Sin tercera columna** (decisión del rediseño, `07` §4.5): dos columnas fijas para mantener el resumen legible sobre un contenedor de 1024 px |
+| 1440–1920 | 2 | Contenedor 1024 px centrado; las tarjetas no crecen más de la mitad del contenedor |
+
+**Regla de la tarjeta:** cabecera geométrica CSS de proporción 5:2, idéntica en todas las tarjetas y `aria-hidden`; la portada real (`cover`) se usa **solo** en `/proyectos/<slug>/`. Medidas, patrón y estados en `07` §4.4.
 
 **Estados**
 
@@ -305,7 +335,7 @@ FILTROS
 - El filtro **no** se anuncia con `aria-live` en cada tecla: solo al cambiar el resultado.
 - Cada tarjeta es un `<article>` con su H2 enlazado; los enlaces secundarios van fuera del enlace del título (sin anidar interactivos).
 - Los enlaces repetidos se distinguen por texto oculto: "Ver caso de estudio: {título}", "Repositorio de {título}", "Demo de {título}" (SC 2.4.4).
-- Sin dependencia de color: el chip activo tiene borde 2 px + `aria-pressed`/`checked` y texto.
+- Sin dependencia de color: el control marcado comunica su estado por el propio `<select>` nativo (valor visible y `option selected`), nunca solo por color.
 
 ---
 
@@ -477,14 +507,16 @@ H2 "¿No sabes cuál necesitas?"   (fondo --bg-surface)
 
 **Jerarquía:** H1 "Servicios" → un H2 por servicio → H3 "Qué incluye", "Qué no incluye", "Cómo trabajamos" (repetidos por servicio, sin saltos).
 
+**Composición (rediseño):** cada servicio es una **tarjeta Bento 2×2** (`rounded-card`, `bg-surface`, `p-6 lg:p-8`) con tile de icono 44×44 `rounded-control`, listas en dos columnas cuando caben, proceso en `<ol>` y pie con plazo/precio/CTA separado por un borde superior de 1 px. El panel lateral de 320 px de la versión 1.0 se sustituye por ese pie dentro de la tarjeta; el detalle exacto y los 4 SVG están en `07` §4.6. No se añade ni se quita contenido.
+
 **Responsive**
 
 | Ancho | Cambios |
 |---|---|
 | 320 | Cada servicio es un bloque apilado; listas y pasos en una columna; el CTA a ancho completo |
 | 768 | "Incluye" y "No incluye" en dos columnas (50/50); proceso en una columna con numeración |
-| 1024 | Cabecera de servicio en 8 columnas + panel de plazo/precio/CTA en 4 columnas a la derecha |
-| 1440 | Igual; el panel lateral no crece más de 320 px |
+| 1024 | Tarjetas 2×2 (dos por fila); "incluye/no incluye" en dos columnas; proceso en una fila que envuelve; el pie de la tarjeta pone plazo y precio junto al CTA si caben |
+| 1440 | Igual; el contenedor sigue en 1024 px y las tarjetas no crecen más allá de la mitad del contenedor |
 
 **Estados**
 
@@ -638,13 +670,13 @@ Nomenclatura alineada con `docs/architecture/01-stack.md` §5 (`components/layou
 
 | Componente | Propósito | Variantes | Estados | Responsive | A11y |
 |---|---|---|---|---|---|
-| `SkipLink` | Saltar al contenido | Única | Reposo (fuera de pantalla), `:focus-visible` (visible, arriba izquierda, `--shadow-sm`) | Igual | Primer elemento enfocable; destino `#contenido` con `tabindex="-1"` |
-| `Header` | Cabecera fija | Única | Reposo, con scroll (`--shadow-xs`) | 64 px <1024 / 72 px ≥1024 | `<header>` de sitio; no contiene `main` |
-| `Nav` | Navegación principal | Escritorio, móvil (dentro del diálogo) | Activo (`aria-current`), hover (subrayado), foco | Visible ≥1024; en móvil solo la del diálogo | `<nav aria-label="Principal">`; una sola expuesta a la vez |
-| `MobileMenu` | Panel de navegación | Única | Cerrado, abierto | Solo <1024 | `<dialog>` + `showModal()`; `Escape`; retorno de foco; scroll bloqueado |
-| `ThemeToggle` | Cambiar tema | Única | Claro (`aria-pressed="false"`), oscuro (`true`), hover, foco | Igual | Nombre accesible constante "Tema oscuro"; estado por `aria-pressed` |
-| `Footer` | Pie con navegación y enlaces | Única | Hover de enlaces, foco | 1 / 4 columnas | `<footer>` + `<nav aria-label="Navegación del pie">` |
-| `Container` | Ancho y márgenes | `page`, `narrow`, `form`, `prose` | — | `--gutter` fluido | No introduce landmarks |
+| `SkipLink` | Saltar al contenido | Única | Reposo (fuera de pantalla), `:focus-visible` (visible, arriba izquierda, borde 2 px `--focus-ring` y `--shadow-elevated`) | Igual | Primer elemento enfocable; destino `#contenido` con `tabindex="-1"` |
+| `Header` | **Cápsula flotante de vidrio** con marca, navegación y controles | Única | Reposo (vidrio + `--shadow-elevated` constante), foco en enlaces/controles, activo (`aria-current`). **Sin estado "con scroll"** | Cápsula 56 px (<1024) / 64 px (≥1024), a 8 px del borde superior; `max-w-5xl`; nav completa desde `lg` | `<header>` de sitio; no contiene `main`; sin `overflow: hidden` (el foco no se recorta); único `backdrop-filter` del sitio |
+| `Nav` | Navegación principal | Escritorio (≥1024), móvil (dentro del diálogo) | Activo (`aria-current` + píldora `--bg-surface` + 600), hover (fondo `--bg-surface`), foco con 8 px de separación | `display:none` por debajo de `lg`; una sola nav expuesta a la vez | `<nav aria-label="Navegación principal">`; objetivos `min-h-11` |
+| `MobileMenu` | Panel de navegación (`.mobile-menu`) | Única | Cerrado, abierto | Solo <1024; panel `min(100% - 2rem, 24rem)` centrado, radio 20 px, opaco, borde `--border-strong`, `--shadow-elevated` | `<dialog id="menu-movil">` + `showModal()`; `Escape`; retorno de foco al botón "Menú"; scroll bloqueado por clase; cierre al cruzar `lg` |
+| `ThemeToggle` | Cambiar tema | Única | Claro (`aria-pressed="false"`), oscuro (`true`), hover, foco | 44×44, `rounded-control`, `border-glassline`, icono 20 px | Nombre accesible constante "Tema oscuro"; estado por `aria-pressed` |
+| `Footer` | Pie con navegación y enlaces | Única | Hover de enlaces, foco | 1 columna <768; 3 desde 768; contenido ≤1024 | `<footer>` + `<nav aria-label="Navegación del pie">`; **sin vidrio**; enlaces `min-h-11` |
+| `Container` | Ancho y márgenes | `page`, `narrow`, `form`, `prose` | — | `max-w-5xl` (1024 px); padding 20 px / 32 px desde `sm` | No introduce landmarks |
 | `Section` | Bloque de página | `default`, `surface`, `tight` | — | `--section-gap` | `<section>` solo con `aria-labelledby`; si no, `<div>` |
 | `Prose` | Contenido Markdown | Única | Enlaces, listas, código, citas | 68ch | Jerarquía de encabezados validada en build |
 
@@ -652,26 +684,26 @@ Nomenclatura alineada con `docs/architecture/01-stack.md` §5 (`components/layou
 
 | Componente | Propósito | Variantes | Estados | Medidas | A11y |
 |---|---|---|---|---|---|
-| `Button` | Acción o navegación | `primary` (relleno), `secondary` (borde), `quiet` (solo texto) | default, hover, focus-visible, active, disabled, loading | alto 44 px (56 px a ancho completo en móvil), padding 20 px, radio `--radius-sm`, `--text-base` 500 | Si navega, es `<a>`; si ejecuta, `<button type>`; en carga usa `aria-disabled` (nunca `disabled` mientras tiene el foco) |
-| `IconButton` | Acción con icono | `theme`, `menu`, `close` | default, hover, focus, active | 44×44, icono 20 | Nombre accesible obligatorio (texto oculto o `aria-label`) |
-| `InlineLink` | Enlace en prosa o navegación | `prose`, `standalone` | default, hover (subrayado 2 px), focus, visited (mismo color) | Subrayado 1 px, `underline-offset: 0.18em` | Subrayado siempre visible (no solo en hover) |
-| `Badge` | Tecnología, tipo o estado | `tech`, `type`, `status` | Reposo | alto 24 px, padding 8 px, `--radius-xs`, `--text-2xs`, borde `--border-subtle` | Texto legible; sin `aria-label` que duplique |
-| `Card` | Contenedor de contenido | `project`, `service`, `plain` | Reposo, hover del título | borde 1 px, radio `--radius-lg`, padding 24 | No es clicable como bloque (sin `role="link"`) |
-| `ProjectCard` | Tarjeta de proyecto | `grid`, `featured` | Reposo, hover del título, foco del título | Portada 16:9, meta, H2/H3, resumen, badges, enlaces | Enlaces independientes y etiquetados; sin anidar interactivos |
-| `ProjectFilters` | Filtro de proyectos | `type` (radios), `technology` (select) | Reposo, marcado, deshabilitado (sin JS), foco | Radios con etiqueta tipo chip de 36 px de alto | `fieldset`/`legend`; resultado en `role="status"` |
-| `EmptyState` | Sin resultados / sin contenido | `filter`, `incomplete` | Única | Bloque centrado, `--space-8` | Texto + acción; sin ilustración decorativa |
-| `CaseStudyNav` | Anterior/siguiente | `both`, `prev-only`, `next-only` | Hover, foco | 2 columnas ≥768; 1 en móvil | `nav aria-label="Otros proyectos"`, títulos como texto |
-| `ServiceCard` | Servicio del catálogo | `full`, `summary` (home) | Hover del título, foco | Bloque completo; panel lateral 320 px máx. | `<section aria-labelledby>`; listas reales |
-| `SectionHeading` | H2 con enlace opcional | `withLink`, `plain` | — | `--text-3xl`, margen inferior 32 px | Nivel de encabezado inyectado por prop, sin saltos |
-| `CvDownloadLink` | Descargar CV | `inline`, `secondary` | Hover, foco | 44 px de alto | Nombre accesible "Descargar CV en PDF"; `type="application/pdf"` |
-| `Figure` / `MediaFrame` | Imagen con proporción | `cover`, `portrait`, `screenshot`, `placeholder` | Cargada, placeholder `[PENDIENTE]` | Proporción fija, borde `--border-subtle`, radio `--radius-md` | `alt` obligatorio; `figcaption` cuando aporta contexto |
-| `Alert` | Aviso de estado | `error`, `info`, `success` | Estático | Borde 1 px + barra izquierda 4 px (solo success/error), padding 16/20 | `role="alert"` (error) / `role="status"` (info, success); icono + texto |
-| `Field` | Envoltorio de campo | `text`, `email`, `textarea`, `radio-group`, `select`, `checkbox` | Reposo, hover, focus, error, disabled, readonly | Alto 44 px (textarea 160 px mínimo), borde `--border-strong`, radio `--radius-sm` | `<label for>`, `aria-describedby`, `aria-invalid`, `aria-required` |
+| `Button` / `ButtonLink` | Acción o navegación | `primary` (relleno), `secondary` (borde), `quiet` (solo texto) | default, hover (elevación 2 px + `--shadow-elevated`), focus-visible, active (`translateY(1px)`), disabled, loading | `min-h-11` (44 px; 56 px a ancho completo en móvil), padding horizontal 20 px, **radio `--radius-control` (12 px)**, `text-sm` 600, `.lift`; primario `bg-accent` → hover `bg-accent-hover`; secundario borde `--border-strong` → hover `--text-primary` | Si navega, es `<a>`; si ejecuta, `<button type>`; en carga usa `aria-disabled` (nunca `disabled` mientras tiene el foco); `no-underline` |
+| `IconButton` | Acción con icono | `theme`, `menu`, `close` | default, hover, focus, active | 44×44, **radio `--radius-control`**, borde `--glass-border`, icono 20 | Nombre accesible obligatorio (texto oculto o `aria-label`) |
+| `InlineLink` | Enlace en prosa o navegación | `prose`, `standalone` | default, hover (subrayado 2 px), focus, visited (mismo color) | Subrayado 1 px, `underline-offset: 0.18em`; enlaces sueltos `min-h-11` | Subrayado siempre visible (no solo en hover) |
+| `Badge` / píldora | Tecnología, tipo o estado | `tech`, `type`, `status` | Reposo | **radio `--radius-full`**, padding `px-3 py-1` (chips de tecnología) o `px-2 py-0.5` (destacado), borde 1 px, `font-mono text-xs`; el destacado usa `--accent-text` sin relleno | Texto legible; sin `aria-label` que duplique; no interactivo (no aplica 2.5.8) |
+| `Card` | Contenedor de contenido | `project`, `service`, `approach`, `cta`, `plain` | Reposo (borde `--border-subtle`, sin sombra), hover (`--border-strong` + `--shadow-elevated` + `translateY(-2px)`), foco en el enlace interno | **radio `--radius-card` (16 px)**; borde 1 px; padding 24 px (`p-6`) y 32 px (`lg:p-8`) en tarjetas de servicio y enfoque; variante grande `--radius-card-lg` (20 px) para banners y ventana de código | No es clicable como bloque (sin `role="link"`); el foco va al enlace, nunca a la tarjeta |
+| `ProjectCard` | Tarjeta de proyecto | `grid`, `featured` | Reposo, hover de la tarjeta y del título, foco del título | `rounded-card bg-surface p-6 overflow-hidden`; **cabecera geométrica CSS 5:2** (`aria-hidden`), meta, H2/H3, resumen, badges en píldora, enlace final `min-h-11` | Enlaces independientes y etiquetados (`sr-only` con el título); sin anidar interactivos; la cabecera no contiene texto |
+| `ProjectFilters` | Filtro de proyectos | `type` (`<select>`), `technology` (`<select>`) | Reposo, marcado, deshabilitado (sin JS), foco | `<select>` `control min-h-11 rounded-control border-line-strong bg-surface px-4 py-2.5`, 44 px; botón "Limpiar filtro" secundario de 44 px | `<label for>` visible; resultado en `role="status"`; sin chips inventados |
+| `EmptyState` | Sin resultados / sin contenido | `filter`, `incomplete` | Única | `rounded-card border border-line bg-surface p-8`; texto + acción secundaria | Texto + acción; sin ilustración decorativa |
+| `CaseStudyNav` | Anterior/siguiente | `both`, `prev-only`, `next-only` | Hover (elevación), foco | Tarjetas `rounded-card`; 2 columnas ≥768; 1 en móvil | `nav aria-label="Otros proyectos"`, títulos como texto, `rel="prev"`/`rel="next"` |
+| `ServiceCard` | Servicio del catálogo o resumen del Home | `full`, `summary` (home) | Hover (`--border-strong` + `--shadow-elevated`), `focus-within` (segmento de 2 px), foco del CTA | `lift rounded-card border-line bg-surface p-6 lg:p-8`; tile de icono 44×44 `rounded-control`; panel lateral ≤320 px; micro-interacción de 48×2 px en `--accent-text` | `<section>`/`<article>` con `aria-labelledby`; listas reales; icono `aria-hidden` |
+| `SectionHeading` | H2 con enlace opcional | `withLink`, `plain` | Enlace: hover, foco | `--text-3xl`, margen inferior 32 px; enlace `min-h-11` | Nivel de encabezado inyectado por prop, sin saltos |
+| `CvDownloadLink` | Descargar CV | `inline`, `secondary` | Hover, foco | 44 px de alto; `rounded-control` si es secundario | Nombre accesible "Descargar CV en PDF"; `type="application/pdf"`; nunca botón de acento |
+| `Figure` / `MediaFrame` | Imagen con proporción | `portrait`, `cover`, `screenshot`, `placeholder` | Cargada, placeholder `[PENDIENTE]` | Proporción fija, borde `--border-subtle`, **radio `--radius-card`** | `alt` obligatorio; `figcaption` cuando aporta contexto |
+| `Alert` | Aviso de estado | `error`, `info`, `success` | Estático | `rounded-card border-line bg-surface p-4/p-6`, barra izquierda **2 px** `--accent-text` (solo error/success) | `role="alert"` (error) / `role="status"` (info, success); icono + texto |
+| `Field` | Envoltorio de campo | `text`, `email`, `textarea`, `radio-group`, `select`, `checkbox` | Reposo, hover (`--shadow-control`), focus (anillo), error, disabled, readonly | `min-h-11` (textarea ≥160 px), borde `--border-strong`, **radio `--radius-control` (12 px)**; **checkbox 24×24 con `--radius-sm` (4 px)** | `<label for>`, `aria-describedby`, `aria-invalid`, `aria-required`; sin `opacity` en estados |
 | `FieldMessage` | Ayuda o error de campo | `hint`, `error` | Única | `--text-xs`, separación 8 px | `id` referenciado por `aria-describedby`; el error empieza por icono `alert` |
-| `ErrorSummary` | Resumen de errores | `form` | Solo tras 422 | Bloque con borde de acento, H2 "Revisa estos campos", lista de enlaces a cada campo | `role="alert"`, `tabindex="-1"` en el contenedor, enlaces a `#campo` |
-| `FormStatus` | Región de estado del envío | `submitting`, `success`, `error` | Dinámico | Bloque bajo el botón; en éxito sustituye solo al formulario (nunca a la página) | `role="status"`/`alert`, sin mover el foco salvo en el éxito |
-| `AvailabilityNote` | Disponibilidad | `open`, `closed` | Única | `--text-xs`, punto 8 px + texto | Texto obligatorio; el punto es decorativo |
-| `Icon` | Icono SVG | 12 iconos | — | 16/20/24 px, trazo 1.75 | `aria-hidden` salvo que sea la única etiqueta |
+| `ErrorSummary` | Resumen de errores | `form` | Solo tras 422 | `rounded-card border-line bg-surface p-4`, borde izquierdo 2 px `--accent-text`, H2 "Revisa estos campos", lista de enlaces a cada campo | `role="alert"`, `tabindex="-1"` en el contenedor, enlaces a `#campo` |
+| `FormStatus` | Región de estado del envío | `submitting`, `success`, `error` | Dinámico | `rounded-card`; bajo el botón; en éxito sustituye solo al formulario (nunca a la página) | `role="status"`/`alert`, sin mover el foco salvo en el éxito |
+| `AvailabilityNote` | Disponibilidad | `open`, `closed` | Única | Píldora `rounded-full border-line bg-surface px-4 py-2 text-xs`; punto 8 px `--accent-text` con `.pulse-dot` | Texto obligatorio; el punto es decorativo (`aria-hidden`) y su pulso desaparece con `prefers-reduced-motion` |
+| `Icon` / `ServiceIcon` | Icono SVG | 12 iconos + 4 de servicio | — | 16/20/24 px, trazo 1.75, `currentColor` | `aria-hidden` salvo que sea la única etiqueta |
 
 ### 5.3 Reglas transversales de componentes
 
@@ -680,7 +712,22 @@ Nomenclatura alineada con `docs/architecture/01-stack.md` §5 (`components/layou
 3. **Sin variantes ad hoc**: si una pantalla "necesita" un botón de otro color, se está rompiendo la jerarquía, no el componente.
 4. **Sin props de estilo**: los componentes aceptan variantes y tamaños de la tabla, no `className` con colores.
 5. **Todos los iconos son decorativos por defecto** (`aria-hidden="true"`), salvo que sustituyan a una etiqueta.
-6. **Todo componente con foco** debe pasar la prueba de anillo visible sobre `--bg-primary` y sobre `--bg-surface`, en ambos temas.
+6. **Todo componente con foco** debe pasar la prueba de anillo visible sobre `--bg-primary`, sobre `--bg-surface` y sobre el vidrio de la cápsula, en ambos temas.
+7. **Radios cerrados**: 12 px controles · 16 px tarjetas · 20 px superficies grandes · `full` píldoras · 4 px checkbox · 0 a sangre. Ningún componente nuevo usa 2/6/8 px (`01` §7).
+8. **Vidrio solo en `Header`** (y en el chip opcional). Cualquier otro componente con `backdrop-filter` se rechaza (`07` §3.5).
+9. **Elevación en hover, no en reposo**: tarjetas y botones elevan 2 px con `--shadow-elevated`; los campos solo cambian de sombra y no se desplazan.
+
+### 5.4 Patrones de composición (Bento y hero)
+
+| Patrón | Composición | Referencia de detalle |
+|---|---|---|
+| Hero del Home | Rejilla de 12 columnas; texto 7 / visual 5 desde `lg`; rejilla de puntos CSS con desvanecido; ventana de código decorativa `aria-hidden`; píldora de disponibilidad; una sola CTA primaria ("Ver proyectos") | `07` §4.2 |
+| "Cómo trabajo" (Bento) | `<ol>` con 3 tarjetas; en `lg` spans 5/4/3; en `md` 2 columnas con la tercera a ancho completo; en base 1 columna; número en píldora decorativa `aria-hidden` | `07` §4.3 |
+| Proyectos | 2 columnas desde `md` y también en `xl`; tarjeta con cabecera geométrica 5:2, badges en píldora y enlace final de 44 px | `07` §4.4, §4.5 |
+| Servicios | 2×2 desde `md`, nunca 4 en fila; tile de icono 44×44; segmento de 2 px en hover/`focus-within`; CTA secundario | `07` §4.6 |
+| CTA y banners | Bloque `rounded-card-lg` (20 px) sobre `--bg-surface` con segmento de acento de 48×2 px; CTA secundario | `07` §4.7 |
+
+Estos patrones **no añaden contenido**: reutilizan los textos y datos existentes (`01` §2.6, D-RV-01, D-RV-06).
 
 ---
 
@@ -688,11 +735,11 @@ Nomenclatura alineada con `docs/architecture/01-stack.md` §5 (`components/layou
 
 | Pantalla | Vacío | Carga | Error | Tema oscuro |
 |---|---|---|---|---|
-| `/` | Sin proyectos → bloque "en construcción"; sin retrato → hero a una columna | No aplica | No aplica | Superficie secundaria y retrato sin filtros |
-| `/proyectos/` | Sin resultados por filtro; inventario <2 | No aplica (filtrado síncrono) | No aplica | Chips/badges con borde `--border-strong` |
+| `/` | Sin proyectos → bloque "en construcción" con `rounded-card`; sin disponibilidad → se omite la píldora | No aplica | No aplica | Superficies y ventana de código sin filtros; los puntos se desvanecen hacia `#0A0A0A` |
+| `/proyectos/` | Sin resultados por filtro; inventario <2 | No aplica (filtrado síncrono) | No aplica | Badges en píldora con borde `--border-subtle`; hover de tarjeta con `--border-strong` |
 | Caso de estudio | Sin enlaces → se omite el bloque; extremo de la lista → un solo enlace | No aplica | Slug inexistente → 404 real | Prosa con `--text-secondary` para metadatos |
 | `/sobre-mi/` | Habilidades sin área → se omite; datos faltantes → `[PENDIENTE]` | No aplica | No aplica | Retrato sin filtro; aviso de etapa visible |
-| `/servicios/` | Menos de 3 servicios → build falla | No aplica | No aplica | Paneles laterales con borde `--border-subtle` |
+| `/servicios/` | Menos de 3 servicios → build falla | No aplica | No aplica | Tarjetas `bg-surface` con borde `--border-subtle` y hover `--border-strong` |
 | `/contacto/` | Formulario vacío (estado inicial) | Envío en curso | 422, 429, 500, 503, red | Borde de error con `--accent-text` |
 | `/contacto/gracias/` | Acceso directo sin nombre | No aplica | No aplica | Igual |
 | `/privacidad/` | Sección vacía → build falla | No aplica | No aplica | Prosa y metadatos |
@@ -729,9 +776,15 @@ Los textos de negocio (propuesta de valor, bios, servicios, plazos, precios, dis
 
 | Criterio | Método | Responsable |
 |---|---|---|
-| Las 9 rutas existen con el layout descrito | Recorrido en 320/768/1024/1440 + comparación con los wireframes | `qa` |
+| Las 9 rutas existen con el layout descrito | Recorrido en 320/360/768/1024/1440 + comparación con los wireframes | `qa` |
 | Un solo H1 por página y jerarquía sin saltos | axe + revisión del outline de encabezados | `qa` |
 | Un solo control de acento por pantalla | Revisión visual por ruta | `revisor` |
+| Cápsula sticky, sin borde inferior, con 8 px de aire y `--shadow-elevated` | Inspección a 320, 768, 1024 y 1440 px | `qa` |
+| Vidrio solo en la cápsula (y chip opcional) | `grep` de `backdrop-blur`/`backdrop-filter` en `src/` + revisión de menú, tarjetas, formulario y pie | `revisor` |
+| Navegación completa desde `lg`; menú móvil por debajo y cierre al cruzar `lg` | Redimensionado en vivo + zoom 200 % | `qa` |
+| Hero 7/5 desde 1024 px | Inspección a 768, 1024 y 1280 px | `qa` |
+| Radios 12/16/20/`full` y checkbox 4 px | `grep -nE "rounded-\[|rounded-(xs|md|lg)\b" src/**/*.tsx` → sin resultados | `revisor` |
+| Botones con `min-h-11` y elevación de 2 px solo en hover | DevTools a 320 y 1024 px, con `prefers-reduced-motion` activo (sin desplazamiento) | `qa` |
 | Menú móvil con foco atrapado, `Escape` y retorno de foco | Prueba manual de teclado a 320 px | `qa` |
 | Enlaces del pie operativos sin JS | Prueba con JS desactivado | `qa` |
 | Estados vacíos y de error con el texto exacto de esta especificación | Comparación literal | `qa` |
