@@ -3,9 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Seo } from '@/components/seo/Seo'
 import { Container } from '@/components/ui/Container'
 import { privacyPolicy } from '@/content/privacy'
-import { routeMeta } from '@/content/route-meta'
+import { getRouteMeta } from '@/content/route-meta'
 import { services } from '@/content/services'
-import { submitContact } from '@/lib/contact-client'
+import { createIdempotencyKey, submitContact } from '@/lib/contact-client'
 import {
   limits,
   messageForCode,
@@ -17,7 +17,7 @@ import {
   type FormField,
 } from '@/lib/contact-validation'
 
-const meta = routeMeta[4]!
+const meta = getRouteMeta('/contacto/')
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 
@@ -29,6 +29,28 @@ const reasonOptions: { value: ContactReason; label: string }[] = [
 
 const fieldOrder: FormField[] = ['name', 'email', 'reason', 'message', 'consent']
 
+/** Microcopy propio por campo para el error `required` (el genérico no ayuda). */
+function requiredMessage(field: FormField): string {
+  switch (field) {
+    case 'name':
+      return 'Escribe tu nombre.'
+    case 'email':
+      return 'Escribe tu correo electrónico.'
+    case 'reason':
+      return 'Selecciona un motivo.'
+    case 'serviceId':
+      return 'Selecciona un servicio.'
+    case 'message':
+      return 'Escribe un mensaje.'
+    case 'consent':
+      return 'Marca la casilla para continuar.'
+  }
+}
+
+function fieldMessage(field: FormField, code: string): string {
+  return code === 'required' ? requiredMessage(field) : messageForField(field, code)
+}
+
 export default function ContactPage() {
   const [searchParams] = useSearchParams()
   const initialReason: ContactReason | '' = (() => {
@@ -39,6 +61,7 @@ export default function ContactPage() {
     const servicio = searchParams.get('servicio')
     return servicio && services.some((service) => service.id === servicio) ? servicio : ''
   })()
+
   const [draft, setDraft] = useState<ContactDraft>({
     name: '',
     email: '',
@@ -52,7 +75,7 @@ export default function ContactPage() {
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
   const [serverCode, setServerCode] = useState<string>('')
   const [retrySeconds, setRetrySeconds] = useState(0)
-  const mountedAt = useRef<number>(0)
+  const [attempts, setAttempts] = useState(0)
 
   const nameRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
@@ -61,6 +84,8 @@ export default function ContactPage() {
   const messageRef = useRef<HTMLTextAreaElement>(null)
   const consentRef = useRef<HTMLInputElement>(null)
   const successHeading = useRef<HTMLHeadingElement>(null)
+  const mountedAt = useRef<number>(0)
+  const idempotencyKey = useRef<string | null>(null)
 
   const refs = {
     name: nameRef,
@@ -105,6 +130,12 @@ export default function ContactPage() {
     }
   }
 
+  function retry() {
+    setStatus('idle')
+    setServerCode('')
+    setErrors([])
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (status === 'submitting' || retrySeconds > 0) return
@@ -120,20 +151,27 @@ export default function ContactPage() {
     setErrors([])
     setStatus('submitting')
     setServerCode('')
+    setAttempts((value) => value + 1)
 
-    const result = await submitContact({
-      name: draft.name.trim(),
-      email: draft.email.trim(),
-      reason: draft.reason === '' ? 'other' : draft.reason,
-      ...(draft.reason === 'freelance' && draft.serviceId ? { serviceId: draft.serviceId } : {}),
-      message: draft.message.trim(),
-      consent: true,
-      policyVersion: privacyPolicy.version,
-      website: draft.website,
-      formElapsedMs: mountedAt.current > 0 ? Date.now() - mountedAt.current : 3000,
-    })
+    idempotencyKey.current ??= createIdempotencyKey()
+
+    const result = await submitContact(
+      {
+        name: draft.name.trim(),
+        email: draft.email.trim(),
+        reason: draft.reason === '' ? 'other' : draft.reason,
+        ...(draft.reason === 'freelance' && draft.serviceId ? { serviceId: draft.serviceId } : {}),
+        message: draft.message.trim(),
+        consent: true,
+        policyVersion: privacyPolicy.version,
+        website: draft.website,
+        formElapsedMs: mountedAt.current > 0 ? Date.now() - mountedAt.current : 3000,
+      },
+      { idempotencyKey: idempotencyKey.current },
+    )
 
     if (result.ok) {
+      idempotencyKey.current = null
       setStatus('success')
       return
     }
@@ -161,39 +199,10 @@ export default function ContactPage() {
     setDraft((current) => ({ ...current, [key]: value }))
   }
 
-  if (status === 'success') {
-    return (
-      <>
-        <Seo title={meta.title} description={meta.description} path={meta.path} />
-        <Container className="py-16">
-          <div role="status" aria-live="polite" className="max-w-2xl border border-line bg-surface p-8">
-            <h2
-              ref={successHeading}
-              tabIndex={-1}
-              className="text-2xl font-semibold tracking-tight text-ink"
-            >
-              Mensaje enviado
-            </h2>
-            <p className="mt-3 text-base leading-relaxed text-ink-muted">
-              Gracias por escribir. Revisaré tu mensaje y responderé al correo que indicaste.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link to="/" className="text-sm font-semibold">
-                Volver al inicio
-              </Link>
-              <Link to="/proyectos/" className="text-sm font-semibold">
-                Ver proyectos
-              </Link>
-            </div>
-          </div>
-        </Container>
-      </>
-    )
-  }
-
-  const summaryErrors = errors.filter((error) => error.field !== 'body')
+  const summaryErrors = errors.filter((error) => error.field !== 'body' && error.field !== 'policyVersion')
   const isSubmitting = status === 'submitting'
   const blocked = isSubmitting || retrySeconds > 0
+  const hasServerError = status === 'error' && serverCode !== '' && summaryErrors.length === 0
 
   return (
     <>
@@ -211,240 +220,308 @@ export default function ContactPage() {
         </header>
 
         <div className="mt-10 grid gap-10 md:grid-cols-[1fr_280px]">
-          <form
-            action={`${apiBase}/api/contact`}
-            method="post"
-            onSubmit={handleSubmit}
-            noValidate
-            className="max-w-2xl"
-          >
-            {status === 'error' && serverCode !== '' ? (
-              <div role="alert" className="mb-6 border-l-2 border-accent-text bg-surface p-4">
-                <p className="text-sm font-semibold text-ink">
-                  {retrySeconds > 0
-                    ? `Espera ${retrySeconds} s antes de volver a enviar.`
-                    : messageForCode(serverCode)}
-                </p>
-                {serverCode === 'service_unavailable' || serverCode === 'internal_error' ? (
-                  <p className="mt-2 text-sm text-ink-muted">
-                    También puedes escribir directamente al correo indicado en la política de
-                    privacidad.
+          {status === 'success' ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="max-w-2xl border-l-2 border-accent bg-surface p-8"
+            >
+              <h2 ref={successHeading} tabIndex={-1} className="text-2xl font-semibold tracking-tight text-ink">
+                Mensaje enviado
+              </h2>
+              <p className="mt-3 text-base leading-relaxed text-ink-muted">
+                Gracias por escribir. Revisaré tu mensaje y responderé al correo que indicaste.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
+                <Link to="/">Volver al inicio</Link>
+                <Link to="/proyectos/">Ver proyectos</Link>
+              </div>
+            </div>
+          ) : (
+            <form
+              action={`${apiBase}/api/contact`}
+              method="post"
+              onSubmit={handleSubmit}
+              noValidate
+              aria-busy={isSubmitting}
+              className="max-w-2xl"
+            >
+              <p role="status" aria-live="polite" className="sr-only">
+                {isSubmitting ? 'Enviando el mensaje…' : ''}
+                {retrySeconds > 0
+                  ? `Demasiados envíos seguidos. Podrás volver a enviar en ${retrySeconds} segundos.`
+                  : ''}
+              </p>
+
+              {hasServerError ? (
+                <div role="alert" className="mb-6 border-l-2 border-accent-text bg-surface p-4">
+                  <p className="text-sm font-semibold text-ink">
+                    {retrySeconds > 0
+                      ? `Espera ${retrySeconds} s antes de volver a enviar.`
+                      : messageForCode(serverCode)}
                   </p>
-                ) : null}
-              </div>
-            ) : null}
-
-            {summaryErrors.length > 0 ? (
-              <div role="alert" className="mb-6 border-l-2 border-accent-text bg-surface p-4">
-                <p className="text-sm font-semibold text-ink">
-                  Revisa {summaryErrors.length === 1 ? 'un campo' : `${summaryErrors.length} campos`}{' '}
-                  antes de enviar:
-                </p>
-                <ul className="mt-2 list-inside list-disc text-sm text-ink-muted">
-                  {summaryErrors.map((error) => (
-                    <li key={`${error.field}-${error.code}`}>
-                      <a href={`#${error.field}`} className="text-ink-muted">
-                        {labelFor(error.field)}: {messageForField(error.field, error.code)}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            <div className="space-y-6">
-              <div>
-                <label htmlFor="name" className="block text-sm font-semibold text-ink">
-                  Nombre <span className="font-normal text-ink-muted">(obligatorio)</span>
-                </label>
-                <input
-                  id="name"
-                  name="name"
-                  ref={nameRef}
-                  value={draft.name}
-                  onChange={(event) => update('name', event.target.value)}
-                  autoComplete="name"
-                  required
-                  maxLength={limits.nameMax}
-                  aria-invalid={errorFor('name') ? true : undefined}
-                  aria-describedby={describedBy('name', 'name-help')}
-                  className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
-                />
-                <p id="name-help" className="mt-1 text-xs text-ink-muted">
-                  Entre {limits.nameMin} y {limits.nameMax} caracteres.
-                </p>
-                {errorFor('name') ? (
-                  <p id="name-error" className="mt-1 text-sm font-medium text-accent-text">
-                    {messageForField('name', errorFor('name')!.code)}
-                  </p>
-                ) : null}
-              </div>
-
-              <div>
-                <label htmlFor="email" className="block text-sm font-semibold text-ink">
-                  Correo electrónico <span className="font-normal text-ink-muted">(obligatorio)</span>
-                </label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  ref={emailRef}
-                  value={draft.email}
-                  onChange={(event) => update('email', event.target.value)}
-                  autoComplete="email"
-                  required
-                  maxLength={limits.emailMax}
-                  aria-invalid={errorFor('email') ? true : undefined}
-                  aria-describedby={describedBy('email')}
-                  className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
-                />
-                {errorFor('email') ? (
-                  <p id="email-error" className="mt-1 text-sm font-medium text-accent-text">
-                    {messageForField('email', errorFor('email')!.code)}
-                  </p>
-                ) : null}
-              </div>
-
-              <div>
-                <label htmlFor="reason" className="block text-sm font-semibold text-ink">
-                  Motivo <span className="font-normal text-ink-muted">(obligatorio)</span>
-                </label>
-                <select
-                  id="reason"
-                  name="reason"
-                  ref={reasonRef}
-                  value={draft.reason}
-                  onChange={(event) => update('reason', event.target.value as ContactReason | '')}
-                  required
-                  aria-invalid={errorFor('reason') ? true : undefined}
-                  aria-describedby={describedBy('reason')}
-                  className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
-                >
-                  <option value="">Selecciona una opción</option>
-                  {reasonOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                {errorFor('reason') ? (
-                  <p id="reason-error" className="mt-1 text-sm font-medium text-accent-text">
-                    {messageForField('reason', errorFor('reason')!.code)}
-                  </p>
-                ) : null}
-              </div>
-
-              {draft.reason === 'freelance' ? (
-                <div>
-                  <label htmlFor="serviceId" className="block text-sm font-semibold text-ink">
-                    Servicio de interés <span className="font-normal text-ink-muted">(opcional)</span>
-                  </label>
-                  <select
-                    id="serviceId"
-                    name="serviceId"
-                    ref={serviceRef}
-                    value={draft.serviceId}
-                    onChange={(event) => update('serviceId', event.target.value)}
-                    aria-describedby={describedBy('serviceId')}
-                    className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
-                  >
-                    <option value="">Aún no lo sé</option>
-                    {services.map((service) => (
-                      <option key={service.id} value={service.id}>
-                        {service.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mt-3 flex flex-wrap items-center gap-4">
+                    {retrySeconds > 0 ? (
+                      <button
+                        type="button"
+                        aria-disabled
+                        className="rounded-[2px] border border-line-strong px-4 py-2 text-sm font-semibold text-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+                      >
+                        Reintentar en {retrySeconds} s
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={retry}
+                        className="rounded-[2px] border border-line-strong px-4 py-2 text-sm font-semibold text-ink"
+                      >
+                        Reintentar
+                      </button>
+                    )}
+                    <Link to="/privacidad/" className="text-sm font-semibold">
+                      Ver canal de contacto alternativo
+                    </Link>
+                  </div>
                 </div>
               ) : null}
 
-              <div>
-                <label htmlFor="message" className="block text-sm font-semibold text-ink">
-                  Mensaje <span className="font-normal text-ink-muted">(obligatorio)</span>
-                </label>
-                <textarea
-                  id="message"
-                  name="message"
-                  ref={messageRef}
-                  value={draft.message}
-                  onChange={(event) => update('message', event.target.value)}
-                  required
-                  rows={7}
-                  minLength={limits.messageMin}
-                  maxLength={limits.messageMax}
-                  aria-invalid={errorFor('message') ? true : undefined}
-                  aria-describedby={describedBy('message', 'message-help')}
-                  className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
-                />
-                <p id="message-help" className="mt-1 text-xs text-ink-muted">
-                  Entre {limits.messageMin} y {limits.messageMax} caracteres. Indica contexto, plazo
-                  y qué esperas del trabajo.
-                </p>
-                {errorFor('message') ? (
-                  <p id="message-error" className="mt-1 text-sm font-medium text-accent-text">
-                    {messageForField('message', errorFor('message')!.code)}
+              {summaryErrors.length > 0 ? (
+                <div role="alert" className="mb-6 border-l-2 border-accent-text bg-surface p-4">
+                  <p className="text-sm font-semibold text-ink">
+                    Revisa {summaryErrors.length === 1 ? 'un campo' : `${summaryErrors.length} campos`}{' '}
+                    antes de enviar:
                   </p>
-                ) : null}
-              </div>
-
-              <div className="hidden" aria-hidden="true">
-                <label htmlFor="website">No completes este campo</label>
-                <input
-                  id="website"
-                  name="website"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  value={draft.website}
-                  onChange={(event) => update('website', event.target.value)}
-                />
-              </div>
-
-              <input type="hidden" name="policyVersion" value={privacyPolicy.version} />
-
-              <div>
-                <div className="flex items-start gap-3">
-                  <input
-                    id="consent"
-                    name="consent"
-                    type="checkbox"
-                    ref={consentRef}
-                    checked={draft.consent}
-                    onChange={(event) => update('consent', event.target.checked)}
-                    required
-                    aria-invalid={errorFor('consent') ? true : undefined}
-                    aria-describedby={describedBy('consent')}
-                    className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent-primary)]"
-                  />
-                  <label htmlFor="consent" className="text-sm leading-relaxed text-ink-muted">
-                    Acepto la{' '}
-                    <Link to="/privacidad/" target="_blank" rel="noopener noreferrer">
-                      política de privacidad
-                    </Link>{' '}
-                    y el tratamiento de mis datos para responder a este mensaje.{' '}
-                    <span className="text-xs">(Se abre en una pestaña nueva)</span>
-                  </label>
+                  <ul className="mt-2 list-inside list-disc text-sm text-ink-muted">
+                    {summaryErrors.map((error) => (
+                      <li key={`${error.field}-${error.code}`}>
+                        <a href={`#${error.field}`} className="text-ink-muted">
+                          {labelFor(error.field)}:{' '}
+                          {error.field === 'body' || error.field === 'policyVersion'
+                            ? messageForCode(error.code)
+                            : fieldMessage(error.field as FormField, error.code)}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                {errorFor('consent') ? (
-                  <p id="consent-error" className="mt-1 text-sm font-medium text-accent-text">
-                    {messageForField('consent', errorFor('consent')!.code)}
-                  </p>
-                ) : null}
-              </div>
+              ) : null}
 
-              <div className="flex flex-wrap items-center gap-4">
-                <button
-                  type="submit"
-                  aria-disabled={blocked}
-                  className="inline-flex items-center justify-center rounded-[2px] bg-accent px-5 py-3 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+              <div className="space-y-6">
+                <div>
+                  <label htmlFor="name" className="block text-sm font-semibold text-ink">
+                    Nombre <span className="font-normal text-ink-muted">(obligatorio)</span>
+                  </label>
+                  <input
+                    id="name"
+                    name="name"
+                    ref={nameRef}
+                    value={draft.name}
+                    onChange={(event) => update('name', event.target.value)}
+                    autoComplete="name"
+                    required
+                    aria-required="true"
+                    maxLength={limits.nameMax}
+                    aria-invalid={errorFor('name') ? true : undefined}
+                    aria-describedby={describedBy('name', 'name-help')}
+                    className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
+                  />
+                  <p id="name-help" className="mt-1 text-xs text-ink-muted">
+                    Entre {limits.nameMin} y {limits.nameMax} caracteres.
+                  </p>
+                  {errorFor('name') ? (
+                    <p id="name-error" className="mt-1 text-sm font-medium text-accent-text">
+                      <span aria-hidden="true">⚠ </span>
+                      {fieldMessage('name', errorFor('name')!.code)}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label htmlFor="email" className="block text-sm font-semibold text-ink">
+                    Correo electrónico{' '}
+                    <span className="font-normal text-ink-muted">(obligatorio)</span>
+                  </label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    ref={emailRef}
+                    value={draft.email}
+                    onChange={(event) => update('email', event.target.value)}
+                    autoComplete="email"
+                    required
+                    aria-required="true"
+                    maxLength={limits.emailMax}
+                    aria-invalid={errorFor('email') ? true : undefined}
+                    aria-describedby={describedBy('email')}
+                    className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
+                  />
+                  {errorFor('email') ? (
+                    <p id="email-error" className="mt-1 text-sm font-medium text-accent-text">
+                      <span aria-hidden="true">⚠ </span>
+                      {fieldMessage('email', errorFor('email')!.code)}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label htmlFor="reason" className="block text-sm font-semibold text-ink">
+                    Motivo <span className="font-normal text-ink-muted">(obligatorio)</span>
+                  </label>
+                  <select
+                    id="reason"
+                    name="reason"
+                    ref={reasonRef}
+                    value={draft.reason}
+                    onChange={(event) => update('reason', event.target.value as ContactReason | '')}
+                    required
+                    aria-required="true"
+                    aria-invalid={errorFor('reason') ? true : undefined}
+                    aria-describedby={describedBy('reason')}
+                    className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
+                  >
+                    <option value="">Selecciona una opción</option>
+                    {reasonOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {errorFor('reason') ? (
+                    <p id="reason-error" className="mt-1 text-sm font-medium text-accent-text">
+                      <span aria-hidden="true">⚠ </span>
+                      {fieldMessage('reason', errorFor('reason')!.code)}
+                    </p>
+                  ) : null}
+                </div>
+
+                {draft.reason === 'freelance' ? (
+                  <div>
+                    <label htmlFor="serviceId" className="block text-sm font-semibold text-ink">
+                      Servicio de interés{' '}
+                      <span className="font-normal text-ink-muted">(opcional)</span>
+                    </label>
+                    <select
+                      id="serviceId"
+                      name="serviceId"
+                      ref={serviceRef}
+                      value={draft.serviceId}
+                      onChange={(event) => update('serviceId', event.target.value)}
+                      aria-describedby={describedBy('serviceId')}
+                      className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
+                    >
+                      <option value="">Aún no lo sé</option>
+                      {services.map((service) => (
+                        <option key={service.id} value={service.id}>
+                          {service.name}
+                        </option>
+                      ))}
+                    </select>
+                    {errorFor('serviceId') ? (
+                      <p id="serviceId-error" className="mt-1 text-sm font-medium text-accent-text">
+                        <span aria-hidden="true">⚠ </span>
+                        {fieldMessage('serviceId', errorFor('serviceId')!.code)}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div>
+                  <label htmlFor="message" className="block text-sm font-semibold text-ink">
+                    Mensaje <span className="font-normal text-ink-muted">(obligatorio)</span>
+                  </label>
+                  <textarea
+                    id="message"
+                    name="message"
+                    ref={messageRef}
+                    value={draft.message}
+                    onChange={(event) => update('message', event.target.value)}
+                    required
+                    aria-required="true"
+                    rows={7}
+                    minLength={limits.messageMin}
+                    maxLength={limits.messageMax}
+                    aria-invalid={errorFor('message') ? true : undefined}
+                    aria-describedby={describedBy('message', 'message-help')}
+                    className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
+                  />
+                  <p id="message-help" className="mt-1 text-xs text-ink-muted">
+                    Entre {limits.messageMin} y {limits.messageMax} caracteres. Indica contexto,
+                    plazo y qué esperas del trabajo.
+                  </p>
+                  {errorFor('message') ? (
+                    <p id="message-error" className="mt-1 text-sm font-medium text-accent-text">
+                      <span aria-hidden="true">⚠ </span>
+                      {fieldMessage('message', errorFor('message')!.code)}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div
+                  aria-hidden="true"
+                  className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden"
                 >
-                  {isSubmitting ? 'Enviando…' : 'Enviar mensaje'}
-                </button>
-                <p className="text-xs text-ink-muted">
-                  Sin JavaScript, el formulario también se envía y confirma.
-                </p>
+                  <label htmlFor="website">No completes este campo</label>
+                  <input
+                    id="website"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={draft.website}
+                    onChange={(event) => update('website', event.target.value)}
+                  />
+                </div>
+
+                <input type="hidden" name="policyVersion" value={privacyPolicy.version} />
+
+                <div>
+                  <div className="flex items-start gap-3">
+                    <input
+                      id="consent"
+                      name="consent"
+                      type="checkbox"
+                      ref={consentRef}
+                      checked={draft.consent}
+                      onChange={(event) => update('consent', event.target.checked)}
+                      required
+                      aria-required="true"
+                      aria-invalid={errorFor('consent') ? true : undefined}
+                      aria-describedby={describedBy('consent')}
+                      className="mt-1 h-6 w-6 shrink-0 accent-[var(--accent-primary)]"
+                    />
+                    <label htmlFor="consent" className="text-sm leading-relaxed text-ink-muted">
+                      Acepto la{' '}
+                      <Link to="/privacidad/" target="_blank" rel="noopener noreferrer">
+                        política de privacidad
+                      </Link>{' '}
+                      y el tratamiento de mis datos para responder a este mensaje.{' '}
+                      <span className="text-xs">(Se abre en una pestaña nueva)</span>
+                    </label>
+                  </div>
+                  {errorFor('consent') ? (
+                    <p id="consent-error" className="mt-1 text-sm font-medium text-accent-text">
+                      <span aria-hidden="true">⚠ </span>
+                      {fieldMessage('consent', errorFor('consent')!.code)}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <button
+                    type="submit"
+                    aria-disabled={blocked}
+                    className="inline-flex min-h-11 items-center justify-center rounded-[2px] bg-accent px-5 py-3 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+                  >
+                    {isSubmitting ? 'Enviando…' : 'Enviar mensaje'}
+                  </button>
+                  <p className="text-xs text-ink-muted">
+                    Sin JavaScript, el formulario también se envía y confirma.
+                    {attempts > 1 ? ' Reintento con la misma clave de envío.' : ''}
+                  </p>
+                </div>
               </div>
-            </div>
-          </form>
+            </form>
+          )}
 
           <aside className="space-y-6 border-l border-line pl-6 text-sm">
             <div>

@@ -12,6 +12,8 @@ const payload: ContactPayload = {
   formElapsedMs: 5000,
 }
 
+const options = { idempotencyKey: 'clave-estable-1234' }
+
 function respond(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -35,11 +37,30 @@ describe('submitContact', () => {
       ),
     )
 
-    await expect(submitContact(payload)).resolves.toEqual({
+    await expect(submitContact(payload, options)).resolves.toEqual({
       ok: true,
       duplicate: false,
       submissionId: 'uuid-1',
     })
+  })
+
+  it('reutiliza la misma Idempotency-Key en reintentos', async () => {
+    const fetchMock = vi.fn(async () =>
+      respond(200, {
+        ok: true,
+        data: { submissionId: 'uuid-1', receivedAt: '2026-12-13T00:00:00Z', duplicate: true },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await submitContact(payload, options)
+    await submitContact(payload, options)
+
+    const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>
+    const firstHeaders = calls[0]?.[1].headers as Record<string, string>
+    const secondHeaders = calls[1]?.[1].headers as Record<string, string>
+    expect(firstHeaders['Idempotency-Key']).toBe('clave-estable-1234')
+    expect(secondHeaders['Idempotency-Key']).toBe('clave-estable-1234')
   })
 
   it('mapea errores de validación por campo', async () => {
@@ -58,7 +79,7 @@ describe('submitContact', () => {
       ),
     )
 
-    await expect(submitContact(payload)).resolves.toEqual({
+    await expect(submitContact(payload, options)).resolves.toEqual({
       ok: false,
       kind: 'validation',
       errors: [{ field: 'email', code: 'invalid_format', message: 'Formato inválido' }],
@@ -81,7 +102,7 @@ describe('submitContact', () => {
       ),
     )
 
-    await expect(submitContact(payload)).resolves.toEqual({
+    await expect(submitContact(payload, options)).resolves.toEqual({
       ok: false,
       kind: 'rate_limited',
       retryAfterSeconds: 45,
@@ -96,7 +117,7 @@ describe('submitContact', () => {
       }),
     )
 
-    await expect(submitContact(payload)).resolves.toEqual({
+    await expect(submitContact(payload, options)).resolves.toEqual({
       ok: false,
       kind: 'server',
       code: 'service_unavailable',

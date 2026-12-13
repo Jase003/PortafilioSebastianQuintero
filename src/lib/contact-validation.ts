@@ -7,7 +7,7 @@ import {
   type ContactField,
   type ContactReason,
   type FieldErrorCode,
-} from '@shared/contact-contract'
+} from '@shared/contact-constants'
 
 export type { ContactField, ContactReason }
 

@@ -1,5 +1,5 @@
 import type { ApiFailure, ApiSuccess, ContactResponseData } from '@shared/api-types'
-import type { ContactReason, FieldErrorCode, ContactField } from '@shared/contact-contract'
+import type { ContactReason, FieldErrorCode, ContactField } from '@shared/contact-constants'
 
 export interface ContactPayload {
   name: string
@@ -25,9 +25,16 @@ export type SubmitResult =
   | { ok: false; kind: 'rate_limited'; retryAfterSeconds: number }
   | { ok: false; kind: 'server'; code: string }
 
-const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+export interface SubmitOptions {
+  /** Clave estable por intento de envío: un reintento debe reutilizarla. */
+  idempotencyKey: string
+  signal?: AbortSignal
+}
 
-function idempotencyKey(): string {
+const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+const REQUEST_TIMEOUT_MS = 10_000
+
+export function createIdempotencyKey(): string {
   try {
     return crypto.randomUUID()
   } catch {
@@ -35,8 +42,14 @@ function idempotencyKey(): string {
   }
 }
 
-export async function submitContact(payload: ContactPayload): Promise<SubmitResult> {
+export async function submitContact(
+  payload: ContactPayload,
+  options: SubmitOptions,
+): Promise<SubmitResult> {
   const endpoint = `${apiBase}/api/contact`
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  const signal = options.signal ?? controller.signal
 
   try {
     const response = await fetch(endpoint, {
@@ -44,9 +57,10 @@ export async function submitContact(payload: ContactPayload): Promise<SubmitResu
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
-        'Idempotency-Key': idempotencyKey(),
+        'Idempotency-Key': options.idempotencyKey,
       },
       body: JSON.stringify(payload),
+      signal,
     })
 
     const data = (await response.json().catch(() => null)) as
@@ -76,6 +90,12 @@ export async function submitContact(payload: ContactPayload): Promise<SubmitResu
 
     return { ok: false, kind: 'server', code: failure?.code ?? 'internal_error' }
   } catch {
-    return { ok: false, kind: 'server', code: 'service_unavailable' }
+    return {
+      ok: false,
+      kind: 'server',
+      code: controller.signal.aborted ? 'request_timeout' : 'service_unavailable',
+    }
+  } finally {
+    window.clearTimeout(timeout)
   }
 }
