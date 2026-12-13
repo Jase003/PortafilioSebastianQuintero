@@ -17,6 +17,7 @@ export const privacyPolicy: PrivacyPolicy = {
     'Servicio de interés, cuando aplica',
     'Contenido del mensaje',
     'Fecha y hora de envío, versión de la política aceptada y estado de la notificación',
+    'Huella seudónima (HMAC) de la dirección IP, solo para limitar envíos abusivos y durante un máximo de 1 hora',
   ],
   legalBasis:
     'Consentimiento expreso del titular al marcar la casilla del formulario (Ley 1581 de 2012 y Decreto 1377 de 2013, Colombia).',
@@ -33,7 +34,12 @@ export const privacyPolicy: PrivacyPolicy = {
     {
       id: 'almacenamiento',
       title: 'Dónde se almacenan',
-      body: 'Los mensajes se guardan en una base de datos administrada por el responsable del sitio, accesible solo con credenciales privadas. El correo de notificación se envía mediante un proveedor transaccional. No se registran direcciones IP ni agentes de usuario crudos.',
+      body: 'Los mensajes se guardan en una base de datos administrada por el responsable del sitio, accesible solo con credenciales privadas. El correo de notificación se envía mediante un proveedor transaccional. No se registran direcciones IP ni agentes de usuario en texto claro: para limitar envíos abusivos se guarda una huella seudónima (HMAC) de la IP, no reversible sin la clave del servidor, que se elimina en un plazo máximo de una hora.',
+    },
+    {
+      id: 'transferencia',
+      title: 'Proveedores y transferencia internacional',
+      body: 'Para operar el sitio se usan encargados técnicos: alojamiento estático, base de datos gestionada y envío de correo transaccional, cuyos servidores pueden estar ubicados fuera de Colombia (por ejemplo, Estados Unidos o la Unión Europea). La transferencia se limita a los datos descritos en esta política y se ampara en la ejecución del servicio solicitado por el titular y en las garantías contractuales de cada proveedor.',
     },
     {
       id: 'retencion',
