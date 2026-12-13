@@ -1,0 +1,130 @@
+name: ci
+
+# Pipeline de verificación del portafolio.
+#
+# Qué hace: instala, valida tipos, lint, contenido, pruebas, construye el
+# artefacto SSG, genera sitemap y verifica los gates del artefacto.
+# Qué NO hace: desplegar. Ni Hostinger ni Vercel se tocan desde aquí; el
+# release lo autoriza y ejecuta el lead (docs/devops/04-release.md).
+#
+# Acciones de terceros fijadas por SHA (cadena de suministro). Al actualizar
+# una acción, sustituir el SHA y anotar la versión en el comentario.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Permisos mínimos: sólo lectura del repositorio. Sin secretos, sin escritura.
+permissions:
+  contents: read
+
+# Cancela ejecuciones obsoletas de la misma rama/PR.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22.x'
+  # Variables PÚBLICAS de build. Placeholders a propósito: CI verifica el
+  # artefacto, no lo publica. Nunca se define aquí nada sensible.
+  VITE_SITE_URL: https://example.com
+  VITE_API_BASE_URL: https://api.example.com
+  VITE_APP_VERSION: 0.0.0-ci
+  # 0 en CI: el contenido puede tener [PENDIENTE] durante el desarrollo.
+  # El release se construye con STRICT_CONTENT=1 (obligatorio).
+  STRICT_CONTENT: '0'
+
+jobs:
+  quality:
+    name: quality (typecheck · lint · content · test · build · verify)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install (lockfile estricto)
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Content check
+        run: npm run content:check
+
+      - name: Unit and contract tests
+        run: npm run test
+
+      - name: Build (SSG)
+        run: npm run build
+
+      - name: Sitemap and robots
+        run: npm run sitemap
+
+      - name: Verify build gates
+        run: npm run verify:build
+
+      # Comprobaciones de artefacto que no dependen de un servidor Apache.
+      # El 404 real, las cabeceras y la CSP se validan en el smoke test de
+      # release contra Hostinger (no hay Apache en el runner).
+      - name: Assert deployable artifact
+        run: |
+          set -euo pipefail
+          test -f dist/404.html || { echo "::error::falta dist/404.html"; exit 1; }
+          test -f dist/.htaccess || { echo "::error::falta dist/.htaccess (copia deploy/.htaccess)"; exit 1; }
+          test -f dist/sitemap.xml || { echo "::error::falta dist/sitemap.xml"; exit 1; }
+          test -f dist/robots.txt || { echo "::error::falta dist/robots.txt"; exit 1; }
+          echo "Artefacto mínimo presente."
+          echo "Archivos HTML generados: $(find dist -name '*.html' | wc -l)"
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dist-${{ github.sha }}
+          path: dist
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
+  audit:
+    name: audit (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # Informativo, no bloqueante: la capa gratuita y el árbol de dependencias
+    # cambian sin control nuestro y un fallo aquí no debe parar el desarrollo.
+    # La revisión de vulnerabilidades es obligatoria en la checklist de release
+    # (docs/devops/05-checklist-release.md), donde sí detiene la publicación.
+    continue-on-error: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: npm audit (high and above)
+        run: npm audit --audit-level=high

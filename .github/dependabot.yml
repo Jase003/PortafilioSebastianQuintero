@@ -1,0 +1,35 @@
+version: 2
+
+# Actualizaciones automáticas de dependencias.
+# Sin auto-merge: cada PR pasa por el workflow `ci` y por revision del lead.
+# Las acciones no se consumen por etiqueta: tras cada PR se fija el SHA en ci.yml.
+
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "America/Bogota"
+    open-pull-requests-limit: 5
+    versioning-strategy: increase-if-necessary
+    commit-message:
+      prefix: chore
+      include: scope
+    labels:
+      - dependencies
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: "America/Bogota"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: ci
+      include: scope
+    labels:
+      - dependencies
+      - ci

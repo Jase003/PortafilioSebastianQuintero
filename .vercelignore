@@ -1,0 +1,20 @@
+# Archivos que no deben subirse a Vercel: el frontend se publica en Hostinger.
+# Solo `api/**` y las dependencias que importa se despliegan.
+src/
+public/
+deploy/
+docs/
+scripts/
+db/
+*.test.ts
+*.test.tsx
+vitest.setup.ts
+vite.config.ts
+tsconfig*.json
+eslint.config.js
+.prettierrc
+README.md
+dist/
+coverage/
+.github/
+.vercel/

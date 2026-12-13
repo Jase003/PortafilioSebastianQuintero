@@ -1,0 +1,207 @@
+# =============================================================================
+# Portafolio · .htaccess de producción
+# Hostinger Single Web Hosting (Apache 2.4 o LiteSpeed compatible)
+#
+# ORIGEN: deploy/.htaccess  →  se copia a dist/.htaccess en el build
+#         (postbuild del proyecto; el dominio se resuelve con
+#          scripts/release-htaccess.mjs, ver docs/devops/04-release.md §3)
+# NO editar nunca el archivo publicado en public_html a mano: cada release lo
+# sobrescribe y la comprobación de artefacto falla si diverge del repositorio.
+#
+# REGLAS QUE ESTE ARCHIVO NO ROMPE:
+#   - No hay catch-all a index.html (los 404 son reales, ADR-005).
+#   - Ninguna directiva de módulo opcional vive fuera de su bloque IfModule:
+#     si el host no soporta el módulo, la regla se ignora en lugar de
+#     devolver 500.
+#   - No hay secretos ni credenciales.
+#
+# MARCADOR A RESOLVER ANTES DE PUBLICAR: el marcador de dominio (en la CSP)
+#   Aparece sólo dos veces, en connect-src y form-action. Se sustituye en el
+#   build con SITE_DOMAIN=<dominio real>; si queda el marcador, la CSP bloquea
+#   el formulario. La checklist de release lo verifica con un grep.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 1) Codificación, índice de directorio y listados
+# -----------------------------------------------------------------------------
+AddDefaultCharset UTF-8
+
+DirectoryIndex index.html
+
+# Sin listados de directorio y sin negociación de contenido: las URLs del SSG
+# son explícitas y una negociación de tipo puede servir 404 con estado 200.
+Options -Indexes
+Options -MultiViews
+
+# -----------------------------------------------------------------------------
+# 2) Página de error real (404 con estado HTTP 404, sin catch-all)
+# -----------------------------------------------------------------------------
+ErrorDocument 404 /404.html
+
+# -----------------------------------------------------------------------------
+# 3) Redirecciones canónicas (301). Sin reescritura interna al SPA.
+# -----------------------------------------------------------------------------
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # 3.1 HTTPS obligatorio (respeta el caso en que el TLS termina antes del host)
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+  # 3.2 Un único host canónico: sin www. El destino se deriva del host recibido
+  #     para no codificar el dominio en el repositorio.
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L]
+
+  # 3.3 Barra final en rutas sin extensión (URLs canónicas del SSG).
+  #     /proyectos/caso  ->  301  ->  /proyectos/caso/
+  #     No aplica a archivos existentes, directorios existentes ni a rutas con
+  #     extensión (sitemap.xml, robots.txt, assets, PDF del CV).
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_URI} !\.[A-Za-z0-9]{1,8}$
+  RewriteCond %{REQUEST_URI} !/$
+  RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1/ [R=301,L]
+
+  # 3.4 NO se define ninguna regla de tipo `RewriteRule . /index.html`.
+  #     Esa regla devolvería 200 en rutas inexistentes (soft 404) y rompería
+  #     US-04, US-10 y US-11.
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# 4) Variables de entorno de cabeceras y caché
+#    (mod_setenvif; si falta, se pierde el ajuste fino de caché, no el sitio)
+# -----------------------------------------------------------------------------
+<IfModule mod_setenvif.c>
+  # Activos con hash en el nombre: contenido inmutable de por vida
+  SetEnvIf Request_URI "^/assets/" IS_HASHED_ASSET
+
+  # Documentos descargables y metadatos sociales: cacheables con revalidación
+  SetEnvIf Request_URI "^/cv/" IS_CV_FILE
+  SetEnvIf Request_URI "^/og/" IS_OG_IMAGE
+  SetEnvIf Request_URI "^/img/" IS_STATIC_IMAGE
+  # La fuente no lleva hash en el nombre: caché corta y revalidación obligatoria.
+  SetEnvIf Request_URI "^/fonts/" IS_FONT_FILE
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# 5) Cabeceras de seguridad (NFR-04)
+#    `always` garantiza que también viajan en las respuestas de error.
+# -----------------------------------------------------------------------------
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "DENY"
+  Header always set Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+
+  # CSP estricta: sin 'unsafe-inline' ni 'unsafe-eval' en scripts ni estilos.
+  # Coherencia con el código:
+  #   - public/theme-init.js es un script EXTERNO servido desde el mismo origen
+  #     (por eso no hace falta hash ni 'unsafe-inline').
+  #   - El formulario envía al subdominio del API real (form-action) y el
+  #     cliente hace fetch al mismo origen (connect-src); ambos valores se
+  #     sustituyen en el build.
+  #   - No hay terceros, ni analítica, ni fuentes externas, ni iframes.
+  #   - `style-src 'self'` exige que el HTML NO lleve <style> inline: el
+  #     critical-CSS automático del build (beasties) debe estar desactivado.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.[DOMINIO]; form-action 'self' https://api.[DOMINIO]; frame-ancestors 'none'; frame-src 'none'; base-uri 'self'; object-src 'none'; manifest-src 'self'; worker-src 'none'; media-src 'none'; upgrade-insecure-requests"
+
+  # 5.1 HTML, XML, TXT y JSON: siempre revalidar (evita HTML obsoleto en
+  #     LiteSpeed tras publicar).
+  <FilesMatch "\.(?:html|xml|txt|json|webmanifest)$">
+    Header always set Cache-Control "max-age=0, must-revalidate"
+  </FilesMatch>
+
+  # 5.2 Activos con hash: cacheables para siempre.
+  Header always set Cache-Control "public, max-age=31536000, immutable" env=IS_HASHED_ASSET
+
+  # 5.3 CV: URL estable que puede cambiar de contenido → 1 h y revalidación.
+  #     Además no se indexa (US-08, 01-stack.md §6.2).
+  Header always set Cache-Control "public, max-age=3600, must-revalidate" env=IS_CV_FILE
+  Header always set X-Robots-Tag "noindex" env=IS_CV_FILE
+
+  # 5.4 Imágenes Open Graph y estáticas: 7 días.
+  Header always set Cache-Control "public, max-age=604800" env=IS_OG_IMAGE
+  Header always set Cache-Control "public, max-age=604800" env=IS_STATIC_IMAGE
+
+  # 5.5 Fuentes sin hash: 7 días y revalidación.
+  Header always set Cache-Control "public, max-age=604800, must-revalidate" env=IS_FONT_FILE
+
+  # 5.6 Sin etiquetas de servidor ni tecnología expuestas.
+  Header unset X-Powered-By
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# 6) Compresión
+#    LiteSpeed ya comprime en el servidor (hPanel → Rendimiento). Este bloque
+#    cubre Apache con mod_deflate. Está doblemente protegido para no devolver
+#    500 si el host no expone mod_filter/mod_deflate.
+# -----------------------------------------------------------------------------
+<IfModule mod_deflate.c>
+  <IfModule mod_filter.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml
+    AddOutputFilterByType DEFLATE application/xml application/json
+    AddOutputFilterByType DEFLATE application/javascript application/manifest+json
+    AddOutputFilterByType DEFLATE image/svg+xml
+  </IfModule>
+</IfModule>
+
+# Brotli, si el host lo ofrece.
+<IfModule mod_brotli.c>
+  <IfModule mod_filter.c>
+    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/xml
+    AddOutputFilterByType BROTLI_COMPRESS application/xml application/json
+    AddOutputFilterByType BROTLI_COMPRESS application/javascript application/manifest+json
+    AddOutputFilterByType BROTLI_COMPRESS image/svg+xml
+  </IfModule>
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# 7) Tipos MIME que algunos paneles antiguos no reconocen
+# -----------------------------------------------------------------------------
+<IfModule mod_mime.c>
+  AddType image/avif .avif
+  AddType image/webp .webp
+  AddType font/woff2 .woff2
+  AddType application/manifest+json .webmanifest
+</IfModule>
+
+# -----------------------------------------------------------------------------
+# 8) Archivos ocultos: no se sirven (.htaccess, .env, .git, etc.).
+#    FilesMatch sólo afecta a archivos, así que /.well-known/acme-challenge/...
+#    (renovación de Let's Encrypt) sigue funcionando.
+# -----------------------------------------------------------------------------
+<FilesMatch "^\.">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# =============================================================================
+# 9) NOINDEX GLOBAL PROVISIONAL  ·  BLOQUE A RETIRAR EN EL RELEASE
+# =============================================================================
+# MOTIVO: mientras el contenido tenga marcadores [PENDIENTE] el sitio no debe
+#         indexarse (condición de entrega de resumen.md §4 y H0/H7).
+#
+# RETIRARLO (pasos exactos, ver docs/devops/04-release.md §9):
+#   1. Verificar que el contenido es definitivo y que
+#      `STRICT_CONTENT=1 npm run build` pasa sin [PENDIENTE].
+#   2. Borrar en el repositorio TODO el bloque 9 (desde esta línea de título
+#      hasta la línea "FIN BLOQUE 9").
+#   3. Reconstruir el artefacto y publicar. El build copia el .htaccess nuevo.
+#   4. Confirmar: curl.exe -sI https://<dominio real>/  →  no aparece X-Robots-Tag.
+#
+# Se aplica a TODAS las respuestas (incluida /404.html) para que ninguna URL
+# provisional quede indexada; los activos con hash no se indexan de todos modos.
+# -----------------------------------------------------------------------------
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow"
+</IfModule>
+# =============================== FIN BLOQUE 9 ================================
