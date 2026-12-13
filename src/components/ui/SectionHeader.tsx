@@ -39,19 +39,18 @@ export function SectionHeader({
   const Heading = level
   const Tag = as
   const style = defaults[level]
+  const layout = action
+    ? 'flex flex-wrap items-end justify-between gap-4'
+    : 'max-w-2xl'
   return (
-    <Tag className={`flex flex-wrap items-end justify-between gap-4 ${className}`.trim()}>
-      <div className="max-w-2xl">
-        {eyebrow ? (
-          <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">{eyebrow}</p>
-        ) : null}
-        <Heading id={id} className={titleClassName ?? style.title}>
-          {title}
-        </Heading>
-        {description ? (
-          <p className={descriptionClassName ?? style.description}>{description}</p>
-        ) : null}
-      </div>
+    <Tag className={`${layout} ${className}`.trim()}>
+      {eyebrow ? (
+        <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">{eyebrow}</p>
+      ) : null}
+      <Heading id={id} className={titleClassName ?? style.title}>
+        {title}
+      </Heading>
+      {description ? <p className={descriptionClassName ?? style.description}>{description}</p> : null}
       {action}
     </Tag>
   )
