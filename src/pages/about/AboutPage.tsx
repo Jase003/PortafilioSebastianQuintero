@@ -36,7 +36,8 @@ export default function AboutPage() {
               </p>
             </div>
 
-            <section aria-labelledby="formacion" className="mt-10">
+            <div className="mt-10 grid gap-5 lg:grid-cols-12">
+            <section aria-labelledby="formacion" className="rounded-card border border-line bg-surface p-6 lg:col-span-5">
               <h2 id="formacion" className="text-xl font-semibold tracking-tight text-ink">
                 Formación
               </h2>
@@ -56,7 +57,7 @@ export default function AboutPage() {
               </dl>
             </section>
 
-            <section aria-labelledby="habilidades" className="mt-10">
+            <section aria-labelledby="habilidades" className="rounded-card border border-line bg-surface p-6 lg:col-span-7">
               <h2 id="habilidades" className="text-xl font-semibold tracking-tight text-ink">
                 Habilidades
               </h2>
@@ -74,24 +75,25 @@ export default function AboutPage() {
               </div>
             </section>
 
-            <section aria-labelledby="enfoque-trabajo" className="mt-10">
+            <section aria-labelledby="enfoque-trabajo" className="rounded-card border border-line bg-surface p-6 lg:col-span-12">
               <h2 id="enfoque-trabajo" className="text-xl font-semibold tracking-tight text-ink">
                 Enfoque de trabajo
               </h2>
               <ul className="mt-4 space-y-3 text-sm leading-relaxed text-ink-muted">
                 {profile.approach.map((item) => (
-                  <li key={item} className="border-l-2 border-accent pl-4">
+                  <li key={item} className="border-l-2 border-accent-text pl-4">
                     {item}
                   </li>
                 ))}
               </ul>
             </section>
+            </div>
 
             <div className="mt-10">
               <a
                 href={site.cvPath}
                 download={site.cvFileName}
-                className="inline-flex items-center gap-2 rounded-[2px] bg-accent px-5 py-3 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+                className="lift inline-flex min-h-11 items-center gap-2 rounded-control bg-accent px-5 py-3 text-sm font-semibold text-on-accent hover:bg-accent-hover"
               >
                 Descargar CV en PDF
               </a>
@@ -99,7 +101,7 @@ export default function AboutPage() {
           </div>
 
           <aside aria-label="Fotografía" className="order-first md:order-last">
-            <div className="flex aspect-[4/5] w-full max-w-[240px] items-center justify-center border border-line bg-surface">
+            <div className="flex aspect-[4/5] w-full max-w-[240px] items-center justify-center rounded-card border border-line bg-surface">
               <span className="font-mono text-xs text-ink-muted">[PENDIENTE: fotografía]</span>
             </div>
           </aside>

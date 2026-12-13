@@ -106,6 +106,11 @@ Registradas por el `lead` al resolver preguntas abiertas durante la construcció
 | D-31 | `/api/health` con rate limit de **60/min por IP** y fail-open | Protege el endpoint sin afectar a monitores cada 3–5 min | API, operación |
 | D-32 | Catch-all `/api/*` → `404 not_found` del contrato, con CORS y `Vary` | Cierra la divergencia con el contrato | API |
 | D-33 | El `noindex` global se mantiene hasta que el contenido real pase `STRICT_CONTENT=1` | No indexar un portafolio con placeholders | `.htaccess`, release |
+| D-34 | Tras el rediseño, la línea base de JS inicial se re-mide en **106,92 KB gzip** (vendor 95,53 + app 11,39, zlib nivel 6; nivel 9 = 106,76 KB); umbral blando 107 KB y gate duro 110 KB | +1,34 KB por la ventana de código, iconos SVG inline y píldoras; sin dependencias nuevas | Presupuesto, QA, release |
+
+### Rediseño visual (Bento Grid técnico + Glassmorphism sutil)
+
+Las decisiones **D-RV-01…D-RV-12** del rediseño están registradas en `06-rediseno-visual.md` §2, porque sustituyen parcialmente reglas del sistema visual vigente (glass prohibido en `docs/design/01-sistema-visual.md` §7 y §14; radios limitados a 8 px; hero 7/5 desde `xl`). **No cambian el alcance funcional**: contenido, rutas, contratos, paleta, SEO, presupuestos y número de tests quedan intactos (`06` §1.2). El `lead` debe consolidarlas aquí como **D-34…D-45** al aprobar el rediseño; hasta entonces, el registro de referencia es `06-rediseno-visual.md`.
 
 ---
 

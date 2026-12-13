@@ -1,6 +1,7 @@
 import { Seo } from '@/components/seo/Seo'
 import { ButtonLink } from '@/components/ui/ButtonLink'
 import { Container } from '@/components/ui/Container'
+import { ServiceIcon } from '@/components/ui/ServiceIcon'
 import { getRouteMeta } from '@/content/route-meta'
 import { services } from '@/content/services'
 
@@ -22,18 +23,30 @@ export default function ServicesPage() {
           </p>
         </header>
 
-        <div className="mt-10 space-y-6">
+        <div className="mt-10 grid gap-5 md:grid-cols-2">
           {services.map((service) => (
-            <article key={service.id} className="border border-line bg-canvas p-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <h2 className="text-xl font-semibold text-ink">{service.name}</h2>
-                <p className="font-mono text-xs text-ink-muted">{service.timeframe}</p>
+            <article
+              key={service.id}
+              id={service.id}
+              aria-labelledby={`servicio-${service.id}`}
+              className="service-card lift flex h-full flex-col rounded-card border border-line bg-surface p-6 hover:border-line-strong lg:p-8"
+            >
+              <div className="flex items-start gap-4">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line bg-canvas text-ink">
+                  <ServiceIcon id={service.id} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-3">
+                    <h2 id={`servicio-${service.id}`} className="text-xl font-semibold text-ink">
+                      {service.name}
+                    </h2>
+                    <p className="font-mono text-xs text-ink-muted">{service.timeframe}</p>
+                  </div>
+                  <p className="mt-3 text-sm leading-relaxed text-ink-muted">{service.audience}</p>
+                </div>
               </div>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-muted">
-                {service.audience}
-              </p>
 
-              <div className="mt-6 grid gap-6 md:grid-cols-2">
+              <div className="mt-6 grid gap-6 lg:grid-cols-2">
                 <div>
                   <h3 className="text-xs font-semibold uppercase tracking-widest text-ink-muted">
                     Incluye
@@ -78,7 +91,7 @@ export default function ServicesPage() {
                 </ol>
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5">
                 <p className="text-sm text-ink-muted">{service.priceNote}</p>
                 <ButtonLink
                   href={`/contacto/?motivo=freelance&servicio=${service.id}`}

@@ -69,7 +69,7 @@ export default function ProjectDetailPage() {
             {project.technologies.map((tech) => (
               <li
                 key={tech}
-                className="rounded-[2px] border border-line px-2 py-1 font-mono text-[11px] text-ink-muted"
+                className="rounded-full border border-line px-2 py-1 font-mono text-[11px] text-ink-muted"
               >
                 {tech}
               </li>

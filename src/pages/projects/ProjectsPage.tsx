@@ -39,8 +39,8 @@ export default function ProjectsPage() {
           </p>
         </header>
 
-        <div className="mt-8 flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
+        <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="filtro-tipo" className="text-sm font-medium text-ink">
               Filtrar por tipo
             </label>
@@ -48,7 +48,7 @@ export default function ProjectsPage() {
               id="filtro-tipo"
               value={filter}
               onChange={(event) => setFilter(event.target.value as 'todos' | ProjectType)}
-              className="rounded-[2px] border bg-canvas px-3 py-2 text-sm text-ink"
+              className="control min-h-11 rounded-control border border-line-strong bg-surface px-4 py-2.5 text-base text-ink"
             >
               {filters.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -69,7 +69,7 @@ export default function ProjectsPage() {
             ))}
           </div>
         ) : (
-          <div className="mt-10 border border-line bg-surface p-8">
+          <div className="mt-10 rounded-card border border-line bg-surface p-8">
             <h2 className="text-lg font-semibold text-ink">No hay proyectos con ese filtro</h2>
             <p className="mt-2 text-sm text-ink-muted">
               Prueba con otro tipo de proyecto o vuelve a la lista completa.
@@ -77,7 +77,7 @@ export default function ProjectsPage() {
             <button
               type="button"
               onClick={() => setFilter('todos')}
-              className="mt-4 rounded-[2px] border border-line-strong px-4 py-2 text-sm font-semibold text-ink"
+              className="control mt-4 inline-flex min-h-11 items-center rounded-control border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink hover:bg-canvas"
             >
               Limpiar filtro
             </button>
@@ -85,7 +85,7 @@ export default function ProjectsPage() {
         )}
 
         {projects.length < 2 ? (
-          <p className="mt-10 border-l-2 border-accent pl-4 text-sm text-ink-muted">
+          <p className="mt-10 rounded-card border border-line border-l-2 border-l-accent-text bg-surface p-4 text-sm text-ink-muted">
             Portafolio en construcción: los casos disponibles se publican a medida que el material
             esté verificado.
           </p>
