@@ -1,10 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import sharp from 'sharp'
 
 const root = process.cwd()
 mkdirSync(resolve(root, 'public/og'), { recursive: true })
 mkdirSync(resolve(root, 'public/cv'), { recursive: true })
+mkdirSync(resolve(root, 'public/fonts'), { recursive: true })
 
 async function generateOgImage() {
   const svg = `
@@ -103,4 +104,9 @@ function ensureEnvExample() {
 await generateOgImage()
 await generateAppleIcon()
 generateCvPlaceholder()
+copyFileSync(
+  resolve(root, 'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),
+  resolve(root, 'public/fonts/inter-latin.woff2'),
+)
+console.log('fonts/inter-latin.woff2 copiado (subset latin)')
 ensureEnvExample()

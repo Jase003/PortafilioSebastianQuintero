@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { projects } from '../src/content/projects'
@@ -62,9 +63,14 @@ for (const page of pages) {
 
   expect(/<html[^>]*lang="es-CO"/i.test(html), `${label}: html sin lang="es-CO"`)
 
-  const title = html.match(/<title>([^<]*)<\/title>/i)?.[1] ?? ''
+  const titleTags = html.match(/<title[^>]*>/gi) ?? []
+  expect(titleTags.length === 1, `${label}: ${titleTags.length} etiquetas <title> (debe haber 1)`)
+  const title = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ?? ''
   expect(title.length > 0, `${label}: sin <title>`)
   expect(title.length <= 60, `${label}: title de ${title.length} caracteres (máx. 60)`)
+
+  const descriptionTags = html.match(/<meta[^>]*name="description"/gi) ?? []
+  expect(descriptionTags.length === 1, `${label}: ${descriptionTags.length} meta description (debe haber 1)`)
 
   const description = metaContent(html, 'description') ?? ''
   expect(description.length >= 40, `${label}: description ausente o menor de 40 caracteres`)
@@ -117,6 +123,28 @@ expect(/ErrorDocument\s+404\s+\/404\.html/.test(htaccess), '.htaccess: falta Err
 expect(/Content-Security-Policy/i.test(htaccess), '.htaccess: falta CSP')
 expect(/X-Content-Type-Options/i.test(htaccess), '.htaccess: falta nosniff')
 expect(/Strict-Transport-Security/i.test(htaccess), '.htaccess: falta HSTS')
+
+const scriptSrc = htaccess.match(/script-src([^;]+)/i)?.[1] ?? ''
+expect(scriptSrc.length > 0, '.htaccess: falta la directiva script-src')
+expect(!/unsafe-inline/i.test(scriptSrc), '.htaccess: script-src no debe permitir unsafe-inline')
+
+const inlineScriptPattern = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
+for (const page of pages) {
+  const html = read(fileForPath(page.path))
+  if (!html) continue
+  for (const match of html.matchAll(inlineScriptPattern)) {
+    const attributes = match[1] ?? ''
+    if (/\bsrc\s*=/i.test(attributes)) continue
+    if (/type\s*=\s*["']application\/(?:ld\+json|json)["']/i.test(attributes)) continue
+    const content = match[2] ?? ''
+    if (content.trim() === '') continue
+    const hash = createHash('sha256').update(content, 'utf8').digest('base64')
+    expect(
+      scriptSrc.includes(`'sha256-${hash}'`),
+      `${page.path}: script inline sin hash en la CSP (${hash.slice(0, 8)}…)`,
+    )
+  }
+}
 
 const secretPatterns = [/postgres:\/\/[^"'\\s]+/i, /sk_live_[A-Za-z0-9]+/, /re_[A-Za-z0-9]{16,}/]
 for (const pattern of secretPatterns) {
