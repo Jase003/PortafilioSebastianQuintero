@@ -47,7 +47,7 @@ export default function HomePage() {
       <JsonLd data={person} />
 
       {/* 01 · Inicio */}
-      <section id="inicio" aria-labelledby="inicio-titulo" className="relative flex min-h-[calc(100dvh-var(--header-height))] flex-col border-none items-center">
+      <section aria-labelledby="inicio-titulo">
         <Container className="hero-grid my-auto grid gap-8 py-12 sm:py-16 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">
             <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">
@@ -114,11 +114,7 @@ export default function HomePage() {
       </section>
 
       {/* 02 · Experiencia */}
-      <section
-        id="experiencia"
-        aria-labelledby="experiencia-titulo"
-        className="relative flex min-h-[calc(100dvh-var(--header-height))] flex-col items-center"
-      >
+      <section aria-labelledby="experiencia-titulo">
         <Container className="my-auto py-12 sm:py-16">
           <h2 id="experiencia-titulo" className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             Experiencia
@@ -148,11 +144,7 @@ export default function HomePage() {
       </section>
 
       {/* 03 · Proyectos */}
-      <section
-        id="proyectos"
-        aria-labelledby="proyectos-titulo"
-        className="relative flex min-h-[calc(100dvh-var(--header-height))] flex-col items-center"
-      >
+      <section aria-labelledby="proyectos-titulo">
         <Container className="my-auto py-12 sm:py-16">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -192,11 +184,7 @@ export default function HomePage() {
       </section>
 
       {/* 04 · Contacto */}
-      <section
-        id="contacto"
-        aria-labelledby="contacto-titulo"
-        className="relative flex min-h-[calc(100dvh-var(--header-height))] flex-col justify-center items-center"
-      >
+      <section aria-labelledby="contacto-titulo">
         <Container className="my-auto py-12 sm:py-16">
           <div className="relative overflow-hidden rounded-card-lg border border-line bg-surface p-6 sm:p-10">
             <span aria-hidden="true" className="absolute left-6 top-0 h-0.5 w-12 bg-accent-text" />

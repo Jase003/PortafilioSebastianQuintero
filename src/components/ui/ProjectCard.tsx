@@ -11,7 +11,7 @@ const typeLabel: Record<Project['type'], string> = {
 
 export function ProjectCard({ project }: { project: Project }) {
   return (
-    <article className="lift flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface hover:border-line-strong">
+    <article className="lift flex h-fit flex-col overflow-hidden rounded-card border border-line bg-surface hover:border-line-strong">
       <div aria-hidden="true" className="project-visual" />
 
       <div className="flex flex-1 flex-col p-6">

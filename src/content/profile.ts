@@ -8,25 +8,25 @@ export const profile: Profile = {
   name: 'Sebastián Quintero',
   role: 'Desarrollador web · Estudiante de ingeniería',
   valueProposition:
-    'Construyo interfaces web accesibles, rápidas y mantenibles. Documento cada decisión para que el trabajo se pueda revisar, no solo mirar. [PENDIENTE: propuesta definitiva]',
-  location: '[PENDIENTE: ciudad, Colombia]',
-  university: '[PENDIENTE: universidad]',
-  program: '[PENDIENTE: programa académico]',
-  semester: '[PENDIENTE: semestre en curso]',
-  availability: 'Disponible para prácticas, primer empleo y proyectos freelance acotados',
+    'Transformo ideas de negocio en aplicaciones web rápidas, modernas y rentables. Combino criterio de ingeniería con React y Node.js para entregarte un producto sólido y escalable.',
+  location: '[Bogotá, Colombia]',
+  university: 'CUN: Corporación Unificada Nacional de Educación Superior',
+  program: 'Ingeniería de sistemas',
+  semester: '6° Semestre',
+  availability: 'Proyectos freelance a medida, aplicaciones web y colaboraciones remotas.',
   links: [],
   skills: [
     {
       area: 'Frontend',
-      items: ['React', 'TypeScript', 'HTML semántico', 'CSS y Tailwind', 'Accesibilidad web'],
+      items: ['React', 'JavaScript', 'HTML5', 'CSS3', 'Diseño Responsivo', 'Tailwind CSS (en aprendizaje)'],
     },
     {
-      area: 'Calidad',
-      items: ['Testing con Vitest', 'Revisión de código', 'Core Web Vitals', 'SEO técnico'],
+      area: 'Backend y Datos',
+      items: ['Node.js', 'MySQL (phpMyAdmin)', 'Consumo de APIs REST'],
     },
     {
-      area: 'Herramientas',
-      items: ['Git y GitHub', 'Vite', 'Node.js', 'Figma'],
+      area: 'Despliegue y Herramientas',
+      items: ['Hostinger (Despliegue y cPanel)', 'Vite', 'Git y GitHub', 'Bases de C#'],
     },
   ],
   approach: [
