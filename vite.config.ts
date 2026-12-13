@@ -42,5 +42,10 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'api/**/*.test.ts', 'shared/**/*.test.ts'],
+    // El pool de hilos provoca cierres nativos con jsdom+axe en Windows;
+    // un único proceso fork es estable y suficientemente rápido.
+    pool: 'forks',
+    poolOptions: { forks: { singleFork: true } },
+    fileParallelism: false,
   },
 })
