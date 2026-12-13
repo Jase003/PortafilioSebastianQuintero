@@ -169,6 +169,23 @@ export function toValidationFailure(
   return { code: consentOnly ? 'consent_required' : 'validation_error', fields }
 }
 
+/**
+ * The database counts characters (`char_length`), while the shared schema counts
+ * UTF-16 code units. A value made of surrogate pairs can pass the schema and
+ * still violate a `CHECK` of `contact_messages`, so the lower bounds are
+ * re-validated with code points before persisting.
+ */
+function contentLengthIssues(input: { name: string; message: string }): FieldIssue[] {
+  const issues: FieldIssue[] = []
+  if (Array.from(input.name).length < CONTACT_LIMITS.name.min) {
+    issues.push(fieldIssue('name', 'too_short'))
+  }
+  if (Array.from(input.message).length < CONTACT_LIMITS.message.min) {
+    issues.push(fieldIssue('message', 'too_short'))
+  }
+  return issues
+}
+
 function successPayload(persisted: PersistedContact): {
   submissionId: string
   receivedAt: string
@@ -261,6 +278,17 @@ async function submitContact(
   }
   const input = parsed.data
 
+  const lengthIssues = contentLengthIssues(input)
+  if (lengthIssues.length > 0) {
+    deps.log.info('contact.rejected', {
+      requestId: context.requestId,
+      route: ROUTE,
+      outcome: 'length',
+      field: lengthIssues[0]?.field,
+    })
+    return errorResponse(context, 422, 'validation_error', { fields: lengthIssues })
+  }
+
   // Idempotent retry: answer the stored submission without spending quota.
   if (idempotencyKey !== null) {
     try {
@@ -339,37 +367,47 @@ async function submitContact(
     })
   } else {
     const remaining = deadline - Date.now()
-    const outcome = await notifyPersistedContact(
-      deps.db,
-      deps.email,
-      {
-        submissionId: persisted.id,
-        receivedAt: persisted.receivedAt,
-        message: {
-          name: input.name,
-          email: input.email,
-          reason: input.reason,
-          serviceId: input.reason === 'freelance' ? (input.serviceId ?? null) : null,
-          message: input.message,
-          policyVersion: input.policyVersion,
+    try {
+      const outcome = await notifyPersistedContact(
+        deps.db,
+        deps.email,
+        {
+          submissionId: persisted.id,
+          receivedAt: persisted.receivedAt,
+          message: {
+            name: input.name,
+            email: input.email,
+            reason: input.reason,
+            serviceId: input.reason === 'freelance' ? (input.serviceId ?? null) : null,
+            message: input.message,
+            policyVersion: input.policyVersion,
+          },
+          emailConfig: deps.config.email,
         },
-        emailConfig: deps.config.email,
-      },
-      { timeoutMs: Math.min(EMAIL_TIMEOUT_MS, remaining) },
-    )
+        { timeoutMs: Math.min(EMAIL_TIMEOUT_MS, remaining) },
+      )
 
-    if (outcome.status === 'failed') {
-      deps.log.warn('notification.failed', {
+      if (outcome.status === 'failed') {
+        deps.log.warn('notification.failed', {
+          requestId: context.requestId,
+          route: ROUTE,
+          errorCode: outcome.errorCode,
+        })
+      }
+      if (outcome.updateFailed) {
+        deps.log.error('notification.record_failed', {
+          requestId: context.requestId,
+          route: ROUTE,
+          errorCode: 'notification_update_failed',
+        })
+      }
+    } catch (error) {
+      // The message is already committed: a notification bug must not turn a
+      // successful submission into a 500 for the visitor (ADR-011).
+      deps.log.error('notification.failed', {
         requestId: context.requestId,
         route: ROUTE,
-        errorCode: outcome.errorCode,
-      })
-    }
-    if (outcome.updateFailed) {
-      deps.log.error('notification.record_failed', {
-        requestId: context.requestId,
-        route: ROUTE,
-        errorCode: 'notification_update_failed',
+        errorCode: errorCodeOf(error),
       })
     }
   }

@@ -316,6 +316,10 @@ export function htmlErrorResponse(
   if (status >= 500) {
     hint += '<p>Si el problema continúa, escríbenos por correo desde la página de contacto.</p>'
   }
+  // The API lives on its own origin, so the link must be absolute.
+  const backLink = context.redirectBase
+    ? `<p><a href="${escapeHtml(context.redirectBase)}/contacto/">Volver al formulario</a></p>`
+    : ''
 
   const html = [
     '<!doctype html>',
@@ -331,7 +335,7 @@ export function htmlErrorResponse(
     `<h1>${escapeHtml(title)}</h1>`,
     details.length > 0 ? `<ul>${details.join('')}</ul>` : '',
     hint,
-    '<p><a href="/contacto/">Volver al formulario</a></p>',
+    backLink,
     '</main>',
     '</body>',
     '</html>',

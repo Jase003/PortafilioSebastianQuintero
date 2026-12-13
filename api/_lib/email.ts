@@ -45,7 +45,9 @@ export type EmailSenderOptions = {
 /** A delivery configuration is present only when the provider can be used. */
 export function isEmailConfigured(config: ApiConfig): boolean {
   const { driver, apiKey, from, to } = config.email
-  if (driver === 'log') return true
+  // The `log` driver intentionally does not deliver, so it is reported as
+  // missing by the healthcheck (it would never notify the owner).
+  if (driver === 'log') return false
   return Boolean(apiKey && from && to)
 }
 

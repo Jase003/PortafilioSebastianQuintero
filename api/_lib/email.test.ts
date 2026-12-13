@@ -28,8 +28,9 @@ function jsonResponse(status: number, body: unknown = {}): Response {
 }
 
 describe('isEmailConfigured', () => {
-  it('is true for the log driver and for a complete resend configuration', () => {
-    expect(isEmailConfigured(config({}, 'log'))).toBe(true)
+  it('reports the log driver as missing and a complete resend configuration as configured', () => {
+    // The log driver never delivers, so the healthcheck must not claim it works.
+    expect(isEmailConfigured(config({}, 'log'))).toBe(false)
     expect(isEmailConfigured(config())).toBe(true)
   })
 

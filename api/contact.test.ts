@@ -324,6 +324,20 @@ describe('validation (422)', () => {
     await expectSuccess(response)
   })
 
+  it('rejects values that are long in UTF-16 units but short in characters', async () => {
+    const harness = buildHarness()
+    // 10 emoji = 20 UTF-16 units (passes the shared schema) but 10 characters,
+    // which would violate the CHECK of the database. Must be a clean 422.
+    const response = await harness.handler(
+      postJson({ ...VALID, message: '👍'.repeat(10), name: '👍' }),
+    )
+    expect(response.status).toBe(422)
+    const failure = await readJson<ApiFailure>(response)
+    expect(failure.error.code).toBe('validation_error')
+    expect(failure.error.fields?.map((issue) => issue.code)).toContain('too_short')
+    expect(harness.db.messages.size).toBe(0)
+  })
+
   it('rejects a JSON body that is not an object', async () => {
     const harness = buildHarness()
     const response = await harness.handler(postJson(['not', 'an', 'object']))
@@ -570,6 +584,18 @@ describe('dependencies', () => {
     expect(row.notified_at).toBeNull()
     expect(row.notification_attempts).toBe(1)
     expect(row.notification_error_code).toBe('email_provider_error')
+    expect(harness.log.entries.some((entry) => entry.event === 'notification.failed')).toBe(true)
+  })
+
+  it('answers 200 when the notification step throws unexpectedly', async () => {
+    const harness = buildHarness()
+    harness.email.send = async () => {
+      throw new Error('unexpected transport bug')
+    }
+
+    const response = await harness.handler(postJson(VALID))
+    await expectSuccess(response)
+    expect(harness.db.messages.size).toBe(1)
     expect(harness.log.entries.some((entry) => entry.event === 'notification.failed')).toBe(true)
   })
 })
