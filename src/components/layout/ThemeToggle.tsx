@@ -15,8 +15,8 @@ export function ThemeToggle() {
       <svg
         aria-hidden="true"
         viewBox="0 0 24 24"
-        width="18"
-        height="18"
+        width="20"
+        height="20"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.6"
