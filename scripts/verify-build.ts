@@ -196,10 +196,13 @@ if (strict) {
   )
 
   expect(!/\[PENDIENTE\]/.test(home), 'STRICT_CONTENT=1: el HTML publicado contiene [PENDIENTE]')
-  expect(
-    !/\[PENDIENTE\]/.test(contactHtml),
-    'STRICT_CONTENT=1: la página de contacto contiene [PENDIENTE]',
-  )
+  for (const page of pages) {
+    const pageHtml = read(fileForPath(page.path))
+    expect(
+      !/\[PENDIENTE\]/.test(pageHtml),
+      `STRICT_CONTENT=1: ${page.path} contiene [PENDIENTE]`,
+    )
+  }
 }
 
 if (errors.length > 0) {

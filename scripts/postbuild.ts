@@ -105,7 +105,17 @@ async function main() {
 
   const cspHashes = hashList.map((hash) => `'sha256-${hash}'`).join(' ')
   const host = siteHost()
-  let htaccess = (await readFile(htaccessSource, 'utf8')).replaceAll('[DOMINIO]', host)
+  let apiOrigin = `https://api.${host}`
+  if (process.env.VITE_API_BASE_URL) {
+    try {
+      apiOrigin = new URL(process.env.VITE_API_BASE_URL).origin
+    } catch {
+      apiOrigin = `https://api.${host}`
+    }
+  }
+  let htaccess = (await readFile(htaccessSource, 'utf8'))
+    .replaceAll('https://api.[DOMINIO]', apiOrigin)
+    .replaceAll('[DOMINIO]', host)
   htaccess = htaccess.replace(/script-src 'self'/, `script-src 'self' ${cspHashes}`)
 
   if (!htaccess.includes('sha256-')) {
