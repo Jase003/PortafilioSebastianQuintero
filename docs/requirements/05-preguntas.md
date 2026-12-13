@@ -1,0 +1,84 @@
+# 05 · Decisiones, supuestos y preguntas abiertas
+
+**Versión:** 1.0 · **Fecha:** 2026-12-13 · **Autor:** `producto`
+Este documento es el registro vivo de lo que se decidió, lo que se asumió y lo que falta. Toda decisión que cambie el alcance se anota aquí primero.
+
+---
+
+## 1. Decisiones tomadas
+
+| ID | Decisión | Alternativas descartadas | Motivo | Impacta |
+|---|---|---|---|---|
+| D-01 | El objetivo del sitio es **dual**: empleo y freelance, con dos llamados a la acción diferenciados | Solo empleo; solo freelance; solo marca personal | Elección del autor; mezcla viable si el mensaje se separa por rutas | REQ-01, REQ-06 |
+| D-02 | Público mixto con **reclutador técnico como audiencia primaria** | Cliente freelance como primaria | Es quien valida las capacidades técnicas y de mayor volumen esperado | REQ-01, REQ-03, REQ-04 |
+| D-03 | El sitio es **solo en español** en el MVP | Bilingüe; inglés | Reduce alcance de contenido y evita traducciones incompletas | REQ-10, REQ-16 |
+| D-04 | **Sin analítica en el MVP** | GA4; Plausible/Umami; contador propio | Banner de cookies y dependencias innecesarias; las métricas del MVP se verifican por checklist | REQ-14, OB-5 |
+| D-05 | **Blog fuera del MVP** → fase 2 | Blog markdown en MVP | Un blog vacío resta credibilidad; el autor no puede sostener cadencia ahora | REQ-13 |
+| D-06 | **Servicios freelance en el MVP**, acotados a lo que el autor puede entregar hoy | Servicios en fase 2; solo señal de disponibilidad; eliminar sección | El autor quiere doble objetivo; el catálogo acotado evita sobrepromesa | REQ-06, RG-07 |
+| D-07 | **Formulario con backend propio y base de datos** | Servicio externo de formularios; `mailto` | Elección explícita del autor; más control, más responsabilidad | REQ-07, REQ-12, NFR-04, NFR-05 |
+| D-08 | **Proyectos académicos como base**, cantidad según material disponible (mínimo 2 casos completos) | Solo proyectos propios nuevos; lanzar sin proyectos | Disponibilidad inmediata de evidencia; se evita retrasar el MVP | REQ-03, REQ-04, RG-01, RG-02 |
+| D-09 | **Dominio propio + hosting gratuito**, presupuesto recurrente ≈ 0 | Solo subdominio; hosting de pago | Elección del autor; condiciona elección de proveedores | DEP-03, DEP-04, NFR-08 |
+| D-10 | **Identidad visual**: acento `#880000`, tema claro y oscuro conmutables | Tema único; otra paleta | Ya definida en el `README.md` del repositorio | REQ-09, REQ-01 |
+| D-11 | **El autor mantiene el sitio**: React/Next.js es aceptable para él | Estático puro; CMS | Declaró soltura con Next.js; el CMS se descartó por coste y mantenimiento | NFR-07, REQ-18 |
+| D-12 | **Métrica de éxito del MVP: publicación y actualización a tiempo**, sin objetivos de tráfico | 3 contactos; 1 entrevista; 50 visitas/mes | Sin analítica ni difusión, cualquier cifra de tráfico sería inventada | OB-1…OB-5 |
+| D-13 | **Sin testimonios en el MVP** | Testimonios genéricos | No existen testimonios reales; inventarlos rompe la promesa de credibilidad | REQ-15 |
+| D-14 | **Blog, testimonios y analítica se priorizan por evidencia de uso**, no por calendario | Fechas fijas por fase | El autor es estudiante con tiempo limitado | Fase 2 |
+
+---
+
+## 2. Supuestos
+
+| ID | Supuesto | Riesgo si es falso | Acción si se invalida |
+|---|---|---|---|
+| S-01 | El cronograma del MVP comienza al aprobarse estos requisitos; 12 semanas es suficiente para REQ-01…REQ-12 | Retraso de publicación | Recortar a los `Must` mínimos: inicio, 2 proyectos, sobre mí, contacto |
+| S-02 | Existen al menos **2 trabajos académicos publicables** con autoría individual | Portafolio sin evidencia | Publicar 1 caso completo + sección honesta "en construcción" (RG-01) |
+| S-03 | El autor puede publicar el código de esos trabajos (no hay restricción de la universidad ni de compañeros) | Riesgo legal y ético | Sustituir por proyecto propio o mostrar solo capturas y descripción sin código |
+| S-04 | El hosting gratuito elegido soporta una función de backend con base de datos gestionada en capa gratuita | REQ-07 inviable | Migrar a servicio de formularios externo, manteniendo REQ-12 |
+| S-05 | El CV en PDF disponible está actualizado y es coherente con el sitio | Incoherencia percibida | Regenerar CV desde la misma fuente de datos del perfil |
+| S-06 | La foto profesional está autorizada para uso público y tiene calidad suficiente | Sustitución tardía de activo | Usar retrato neutro o composición sin foto |
+| S-07 | El autor dispone de una cuenta de correo estable para notificaciones del formulario | Pérdida de mensajes | Usar un proveedor de correo transaccional con dominio verificado |
+| S-08 | No se requieren precios publicados en servicios; "cotización por proyecto" es aceptable | Fricción comercial | Publicar rangos de referencia realistas (P-07) |
+| S-09 | El tráfico esperado en el MVP es bajo (decenas de visitas), sin necesidad de escalado | Degradación con picos | Activar caché y límites; revisar plan de hosting |
+| S-10 | El sitio no requiere cumplimiento de normativas sectoriales adicionales además de protección de datos | Exposición legal | Revisar con asesoría antes de publicar |
+
+---
+
+## 3. Preguntas abiertas
+
+### Bloqueantes para publicar (no para desarrollar)
+
+| ID | Pregunta | Impacto | Opción recomendada | Responsable |
+|---|---|---|---|---|
+| P-01 | ¿Cuáles son los datos reales de perfil: nombre completo, ciudad, universidad, programa, semestre, email público y dominio exacto? | Sin ellos, hero, sobre mí, metadatos y datos estructurados quedan en `[PENDIENTE]` | Completar antes de redactar contenido final; centralizar en un único archivo de datos | Autor |
+| P-02 | ¿Qué 2–4 proyectos académicos se publican y con qué permisos (autoría, código en equipo, material de la universidad)? | Define el volumen de casos de estudio y el riesgo RG-02 | Elegir trabajos individuales con repo propio; pedir autorización si son en equipo | Autor |
+| P-03 | ¿Se publica el código de los proyectos en el sitio (enlace a repo) o solo descripción? | Afecta la credibilidad y el alcance de REQ-04 | Enlazar repositorios públicos reales | Autor |
+
+### Bloqueantes para el formulario (REQ-07)
+
+| ID | Pregunta | Impacto | Opción recomendada | Responsable |
+|---|---|---|---|---|
+| P-04 | ¿Qué mecanismo antispam se usa: honeypot + límite por IP, o CAPTCHA? | Fricción del usuario vs. volumen de spam | Honeypot + límite por IP + validación estricta; CAPTCHA solo si aparece spam real | `arquitecto` |
+| P-05 | ¿Cuánto tiempo se conservan los mensajes y quién los borra? | Obligación legal y diseño de la base de datos | 12 meses desde el último contacto, con borrado documentado; permitir borrado a solicitud | Autor + `producto` |
+| P-06 | ¿Qué proveedor concreto de hosting y base de datos se usará dentro del plan gratuito? | Viabilidad de DEP-04 y NFR-08 | Decisión de `arquitecto` + `devops` con capa gratuita estable y respaldo | `arquitecto` |
+
+### No bloqueantes
+
+| ID | Pregunta | Impacto | Opción recomendada | Responsable |
+|---|---|---|---|---|
+| P-07 | ¿Se publican precios o rangos en servicios, o solo "cotización"? | Conversión y confianza del cliente | "Cotización por proyecto" con plazos y entregables claros; revisar tras 2 clientes | Autor + `producto` |
+| P-08 | ¿Se incluye WhatsApp como canal público? Implica exponer un número personal | Privacidad y spam | Usar enlace `wa.me` sin mostrar el número en texto; o retirarlo si genera ruido | Autor |
+| P-09 | ¿Se enlaza Instagram? ¿Aporta al objetivo profesional? | Ruido en un perfil profesional | Mantenerlo en el pie, con menor jerarquía que GitHub y LinkedIn | Autor |
+| P-10 | ¿Qué servicios exactos entran en el catálogo (landing, sitio estático, revisión de rendimiento, corrección de bugs)? | Alcance de REQ-06 | Máximo 4, con "qué no incluye" explícito | `producto` |
+| P-11 | ¿El CV debe ser accesible por URL directa o solo vía enlace? | Indexación de datos personales | Solo vía enlace, sin indexar, con `noindex` si se sirve como página | `frontend` |
+| P-12 | ¿Se necesita aviso de cookies si no hay analítica ni terceros? | Cumplimiento y UX | No se requiere banner; documentar en la política que no se usan cookies de seguimiento | `producto` |
+| P-13 | ¿Se añade un manifiesto/favicon/iconos de app? | Percepción de acabado | Sí: favicon, iconos y `theme-color` coherentes con la paleta | `diseno` |
+| P-14 | ¿Idioma del microcopy: "tú" o "usted"? | Tono del sitio | "Tú", coherente con un perfil joven y cercano | `producto` + `diseno` |
+
+---
+
+## 4. Protocolo de cambios
+
+1. Toda nueva petición se contrasta con `02-alcance.md` (MoSCoW) y con las preguntas de control de alcance.
+2. Si cambia el alcance, se actualiza primero este documento (decisión) y después `02-alcance.md` y `04-trazabilidad.md`.
+3. `producto` no decide stack, diseño visual ni implementación: esas decisiones se registran por `arquitecto` y `diseno` en sus propias carpetas.
+4. Los supuestos S-xx se revisan al cierre de la fase 1: los que resulten falsos se convierten en decisiones o en riesgos materializados.
