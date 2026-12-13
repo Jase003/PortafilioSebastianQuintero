@@ -6,12 +6,12 @@ import { Container } from '@/components/ui/Container'
 import { ProjectCard } from '@/components/ui/ProjectCard'
 import { profile } from '@/content/profile'
 import { projects, sortedProjects } from '@/content/projects'
-import { routeMeta } from '@/content/route-meta'
+import { getRouteMeta } from '@/content/route-meta'
 import { services } from '@/content/services'
 import { site } from '@/content/site'
 import { siteUrl } from '@/lib/seo'
 
-const meta = routeMeta[0]!
+const meta = getRouteMeta('/')
 
 export default function HomePage() {
   const featured = sortedProjects()
@@ -25,6 +25,7 @@ export default function HomePage() {
     name: profile.name,
     jobTitle: profile.role,
     url: siteUrl,
+    image: `${siteUrl}/og/default.png`,
     sameAs: profile.links.map((link) => link.href),
   }
 
@@ -47,7 +48,7 @@ export default function HomePage() {
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <ButtonLink href="/proyectos/">Ver proyectos</ButtonLink>
-            <ButtonLink href="/contacto/" variant="secondary">
+            <ButtonLink href="/contacto/?motivo=other" variant="secondary">
               Hablemos
             </ButtonLink>
             <a
