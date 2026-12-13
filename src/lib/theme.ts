@@ -25,14 +25,19 @@ export function getCurrentTheme(): Theme {
 }
 
 export function applyTheme(theme: Theme): void {
-  document.documentElement.setAttribute('data-theme', theme)
-  document.documentElement.style.colorScheme = theme
+  const root = document.documentElement
+  root.classList.add('theme-switching')
+  root.setAttribute('data-theme', theme)
+  root.style.colorScheme = theme
   try {
     window.localStorage.setItem(STORAGE_KEY, theme)
   } catch {
     // Sin almacenamiento disponible: el tema se mantiene en la sesión actual.
   }
   window.dispatchEvent(new Event(EVENT))
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => root.classList.remove('theme-switching'))
+  })
 }
 
 export function subscribeTheme(callback: () => void): () => void {

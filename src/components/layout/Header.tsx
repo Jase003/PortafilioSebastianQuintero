@@ -54,11 +54,18 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <a
+            href={site.cvPath}
+            download={site.cvFileName}
+            className="hidden min-h-11 items-center rounded-[2px] border border-line-strong px-3 text-sm font-medium text-ink md:inline-flex"
+          >
+            CV
+          </a>
           <ThemeToggle />
           <button
             ref={triggerRef}
             type="button"
-            className="inline-flex h-10 items-center rounded-[2px] border border-line-strong px-3 text-sm font-medium text-ink md:hidden"
+            className="inline-flex min-h-11 items-center rounded-[2px] border border-line-strong px-3 text-sm font-medium text-ink md:hidden"
             aria-expanded={open}
             aria-controls="menu-movil"
             onClick={() => setOpen(true)}
