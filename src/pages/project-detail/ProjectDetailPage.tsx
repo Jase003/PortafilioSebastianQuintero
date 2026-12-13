@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Seo } from '@/components/seo/Seo'
 import { Container } from '@/components/ui/Container'
 import { getProjectBySlug, sortedProjects } from '@/content/projects'
+import { site } from '@/content/site'
 import { formatYear } from '@/lib/format'
 import NotFoundPage from '@/pages/not-found/NotFoundPage'
 
@@ -38,7 +39,7 @@ export default function ProjectDetailPage() {
   return (
     <>
       <Seo
-        title={`${project.title} — Sebastián Quintero`}
+        title={`${project.title} — ${site.name}`}
         description={description}
         path={path}
         ogType="article"

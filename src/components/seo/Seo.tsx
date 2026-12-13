@@ -1,5 +1,6 @@
 import { Head } from 'vite-react-ssg'
 import { canonicalUrl, defaultOgImage, defaultOgLocale } from '@/lib/seo'
+import { site } from '@/content/site'
 
 interface SeoProps {
   title: string
@@ -18,7 +19,7 @@ export function Seo({ title, description, path, noindex = false, ogType = 'websi
       <link rel="canonical" href={canonical} />
       {noindex ? <meta name="robots" content="noindex, nofollow" /> : null}
       <meta property="og:type" content={ogType} />
-      <meta property="og:site_name" content="Sebastián Quintero" />
+      <meta property="og:site_name" content={site.name} />
       <meta property="og:locale" content={defaultOgLocale} />
       <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />

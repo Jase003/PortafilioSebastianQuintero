@@ -1,12 +1,13 @@
 import { Seo } from '@/components/seo/Seo'
 import { ButtonLink } from '@/components/ui/ButtonLink'
 import { Container } from '@/components/ui/Container'
+import { site } from '@/content/site'
 
 export default function ThanksPage() {
   return (
     <>
       <Seo
-        title="Mensaje enviado — Sebastián Quintero"
+        title={`Mensaje enviado — ${site.name}`}
         description="Confirmación de envío del formulario de contacto."
         path="/contacto/gracias/"
         noindex

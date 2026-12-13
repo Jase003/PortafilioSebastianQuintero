@@ -1,6 +1,7 @@
 import type { RouteMeta } from './types'
+import { site } from './site'
 
-const SITE_NAME = 'Sebastián Quintero'
+const SITE_NAME = site.name
 
 export const routeMeta: RouteMeta[] = [
   {

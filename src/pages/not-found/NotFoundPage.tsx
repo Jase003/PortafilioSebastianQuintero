@@ -1,12 +1,13 @@
 import { Seo } from '@/components/seo/Seo'
 import { Container } from '@/components/ui/Container'
 import { ButtonLink } from '@/components/ui/ButtonLink'
+import { site } from '@/content/site'
 
 export default function NotFoundPage() {
   return (
     <>
       <Seo
-        title="Página no encontrada — Sebastián Quintero"
+        title={`Página no encontrada — ${site.name}`}
         description="La página solicitada no existe. Vuelve al inicio o revisa los proyectos disponibles."
         path="/404.html"
         noindex

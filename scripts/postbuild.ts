@@ -137,10 +137,17 @@ async function main() {
   }
   await writeFile(
     resolve(dist, 'version.json'),
-    `${JSON.stringify({ version: pkg.version, builtAt: new Date().toISOString() }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        version: process.env.VITE_APP_VERSION ?? pkg.version,
+        builtAt: new Date().toISOString(),
+      },
+      null,
+      2,
+    )}\n`,
     'utf8',
   )
-  console.log(`postbuild: version.json (${pkg.version})`)
+  console.log(`postbuild: version.json (${process.env.VITE_APP_VERSION ?? pkg.version})`)
 }
 
 await main()
