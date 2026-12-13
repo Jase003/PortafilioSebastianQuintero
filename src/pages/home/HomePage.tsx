@@ -29,27 +29,25 @@ const codeLines = [
 
 function ArrowLink({ href, label }: { href: string; label: string }) {
   return (
-    <div className="sticky bottom-6 z-10 mt-auto flex justify-center pb-2">
-      <a
-        href={href}
-        aria-label={`Ir a la sección ${label}`}
-        className="control inline-flex h-12 w-12 items-center justify-center rounded-full border border-line-strong bg-canvas text-ink no-underline hover:border-ink"
+    <a
+      href={href}
+      aria-label={`Ir a la sección ${label}`}
+      className="control absolute bottom-6 left-1/2 inline-flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full border border-line-strong bg-canvas text-ink no-underline hover:border-ink"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          width="20"
-          height="20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M12 4v16M5 13l7 7 7-7" />
-        </svg>
-      </a>
-    </div>
+        <path d="M12 4v16M5 13l7 7 7-7" />
+      </svg>
+    </a>
   )
 }
 
@@ -73,7 +71,7 @@ export default function HomePage() {
       <JsonLd data={person} />
 
       {/* 01 · Inicio */}
-      <section id="inicio" aria-labelledby="inicio-titulo" className="relative flex min-h-dvh flex-col">
+      <section id="inicio" aria-labelledby="inicio-titulo" className="relative flex min-h-[calc(100dvh-var(--header-height))] flex-col border-none">
         <Container className="hero-grid my-auto grid gap-8 py-12 sm:py-16 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">
             <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">
@@ -144,7 +142,7 @@ export default function HomePage() {
       <section
         id="experiencia"
         aria-labelledby="experiencia-titulo"
-        className="relative flex min-h-dvh flex-col border-t border-line"
+        className="relative flex min-h-[calc(100dvh-var(--header-height))] flex-col"
       >
         <Container className="my-auto py-12 sm:py-16">
           <h2 id="experiencia-titulo" className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
@@ -179,7 +177,7 @@ export default function HomePage() {
       <section
         id="proyectos"
         aria-labelledby="proyectos-titulo"
-        className="relative flex min-h-dvh flex-col border-t border-line"
+        className="relative flex min-h-[calc(100dvh-var(--header-height))] flex-col "
       >
         <Container className="my-auto py-12 sm:py-16">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -224,7 +222,7 @@ export default function HomePage() {
       <section
         id="contacto"
         aria-labelledby="contacto-titulo"
-        className="relative flex min-h-dvh flex-col justify-center border-t border-line"
+        className="relative flex min-h-[calc(100dvh-var(--header-height))] flex-col justify-center "
       >
         <Container className="my-auto py-12 sm:py-16">
           <div className="relative overflow-hidden rounded-card-lg border border-line bg-surface p-6 sm:p-10">
