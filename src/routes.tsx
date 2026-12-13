@@ -30,6 +30,7 @@ export const routes: RouteRecord[] = [
       { path: 'contacto/gracias/', element: <ThanksPage /> },
       { path: 'privacidad/', element: <PrivacyPage /> },
       { path: '404/', element: <NotFoundPage /> },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]
