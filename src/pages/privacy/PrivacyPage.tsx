@@ -1,10 +1,10 @@
 import { Seo } from '@/components/seo/Seo'
 import { Container } from '@/components/ui/Container'
 import { privacyPolicy } from '@/content/privacy'
-import { routeMeta } from '@/content/route-meta'
+import { getRouteMeta } from '@/content/route-meta'
 import { formatDate } from '@/lib/format'
 
-const meta = routeMeta[5]!
+const meta = getRouteMeta('/privacidad/')
 
 export default function PrivacyPage() {
   return (

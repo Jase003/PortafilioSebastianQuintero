@@ -1,10 +1,10 @@
 import { Seo } from '@/components/seo/Seo'
 import { Container } from '@/components/ui/Container'
 import { profile } from '@/content/profile'
-import { routeMeta } from '@/content/route-meta'
+import { getRouteMeta } from '@/content/route-meta'
 import { site } from '@/content/site'
 
-const meta = routeMeta[2]!
+const meta = getRouteMeta('/sobre-mi/')
 
 export default function AboutPage() {
   return (

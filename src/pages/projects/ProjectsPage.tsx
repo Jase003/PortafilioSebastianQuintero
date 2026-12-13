@@ -3,10 +3,10 @@ import { Seo } from '@/components/seo/Seo'
 import { Container } from '@/components/ui/Container'
 import { ProjectCard } from '@/components/ui/ProjectCard'
 import { sortedProjects } from '@/content/projects'
-import { routeMeta } from '@/content/route-meta'
+import { getRouteMeta } from '@/content/route-meta'
 import type { ProjectType } from '@/content/types'
 
-const meta = routeMeta[1]!
+const meta = getRouteMeta('/proyectos/')
 
 const filters: { value: 'todos' | ProjectType; label: string }[] = [
   { value: 'todos', label: 'Todos' },

@@ -1,10 +1,10 @@
 import { Seo } from '@/components/seo/Seo'
 import { ButtonLink } from '@/components/ui/ButtonLink'
 import { Container } from '@/components/ui/Container'
-import { routeMeta } from '@/content/route-meta'
+import { getRouteMeta } from '@/content/route-meta'
 import { services } from '@/content/services'
 
-const meta = routeMeta[3]!
+const meta = getRouteMeta('/servicios/')
 
 export default function ServicesPage() {
   return (

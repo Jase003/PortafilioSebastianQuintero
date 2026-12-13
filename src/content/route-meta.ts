@@ -52,3 +52,10 @@ export const routeMeta: RouteMeta[] = [
     priority: 0.3,
   },
 ]
+
+/** Devuelve los metadatos de una ruta pública o falla en build si faltan. */
+export function getRouteMeta(path: string): RouteMeta {
+  const meta = routeMeta.find((item) => item.path === path)
+  if (!meta) throw new Error(`route-meta: no hay metadatos para "${path}"`)
+  return meta
+}
