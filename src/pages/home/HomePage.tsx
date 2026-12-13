@@ -27,60 +27,6 @@ const codeLines = [
   { content: <>{"}"}</> },
 ]
 
-function SectionArrow({ href, dir, label }: { href: string; dir: 'up' | 'down'; label: string }) {
-  return (
-    <a
-      href={href}
-      aria-label={label}
-      className="control inline-flex h-11 w-11 items-center justify-center rounded-full border border-line-strong bg-canvas text-ink no-underline hover:border-ink"
-    >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        width="20"
-        height="20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {dir === 'down' ? <path d="M12 4v16M5 13l7 7 7-7" /> : <path d="M12 20V4M5 11l7-7 7 7" />}
-      </svg>
-    </a>
-  )
-}
-
-function SectionNav({
-  previous,
-  next,
-}: {
-  previous?: { href: string; label: string }
-  next?: { href: string; label: string }
-}) {
-  return (
-    <nav
-      aria-label="Navegación entre secciones"
-      className="absolute right-3 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2 sm:right-5"
-    >
-      {previous ? (
-        <SectionArrow
-          href={previous.href}
-          dir="up"
-          label={`Ir a la sección anterior: ${previous.label}`}
-        />
-      ) : null}
-      {next ? (
-        <SectionArrow
-          href={next.href}
-          dir="down"
-          label={`Ir a la sección siguiente: ${next.label}`}
-        />
-      ) : null}
-    </nav>
-  )
-}
-
 export default function HomePage() {
   const featured = sortedProjects().filter((project) => project.featured)
   const list = featured.length > 0 ? featured.slice(0, 2) : sortedProjects().slice(0, 2)
@@ -165,7 +111,6 @@ export default function HomePage() {
             </div>
           </div>
         </Container>
-        <SectionNav next={{ href: '#experiencia', label: 'Experiencia' }} />
       </section>
 
       {/* 02 · Experiencia */}
@@ -200,14 +145,13 @@ export default function HomePage() {
             ))}
           </ol>
         </Container>
-        <SectionNav previous={{ href: '#inicio', label: 'Inicio' }} next={{ href: '#proyectos', label: 'Proyectos' }} />
       </section>
 
       {/* 03 · Proyectos */}
       <section
         id="proyectos"
         aria-labelledby="proyectos-titulo"
-        className="relative flex min-h-[calc(100dvh-var(--header-height))] flex-col items-center pt-8"
+        className="relative flex min-h-[calc(100dvh-var(--header-height))] flex-col items-center"
       >
         <Container className="my-auto py-12 sm:py-16">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -245,7 +189,6 @@ export default function HomePage() {
             </div>
           )}
         </Container>
-        <SectionNav previous={{ href: '#experiencia', label: 'Experiencia' }} next={{ href: '#contacto', label: 'Contacto' }} />
       </section>
 
       {/* 04 · Contacto */}
@@ -285,7 +228,6 @@ export default function HomePage() {
             </div>
           </div>
         </Container>
-        <SectionNav previous={{ href: '#proyectos', label: 'Proyectos' }} />
       </section>
     </>
   )
