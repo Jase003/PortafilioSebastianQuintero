@@ -76,6 +76,27 @@ Este documento es el registro vivo de lo que se decidió, lo que se asumió y lo
 
 ---
 
+## 3 bis. Decisiones de ejecución (H0–H9)
+
+Registradas por el `lead` al resolver preguntas abiertas durante la construcción. No cambian el alcance funcional; fijan la interpretación aplicada.
+
+| ID | Decisión | Motivo | Impacto |
+|---|---|---|---|
+| D-15 | Retención de mensajes: **12 meses** con purga programada y borrado a solicitud | Cierra P-05; proporcionado y verificable | Modelo de datos, política, cron |
+| D-16 | Antispam: **honeypot + tiempo mínimo + rate limit**, sin CAPTCHA | Cierra P-04; sin terceros ni fricción | API, formulario |
+| D-17 | Las cuentas de Vercel, Neon, Resend y el DNS quedan **a nombre del autor**; `devops` solo documenta el procedimiento | Evita dependencia de terceros y secretos compartidos | Release |
+| D-18 | Plan B **PHP 8 + MySQL en Hostinger** documentado con el mismo contrato, **no implementado** | Contingencia si el serverless falla | ADR-003/004 |
+| D-19 | `docs/design/tokens.json` conserva su nombre exacto (sin prefijo numérico) | Requisito literal del encargo | Diseño |
+| D-20 | El enlace de privacidad del formulario abre en **pestaña nueva** con aviso accesible | No perder lo escrito en el formulario | Formulario |
+| D-21 | No se publica puntuación Lighthouse ni métrica de tráfico hasta medirla | Evitar cifras inventadas | Contenido, H7 |
+| D-22 | `noindex` global mientras exista `[PENDIENTE]`; se retira en el release con contenido real | Evita indexar un portafolio vacío | `.htaccess`, release |
+| D-23 | CSP estricta: **beasties desactivado** y hashes SHA-256 de los scripts inline del SSG inyectados en postbuild | `script-src 'self'` sin `unsafe-inline`; el SSG emite dos scripts inline | Build, `.htaccess`, verificación |
+| D-24 | Fuente **Inter subset latin** autohospedada (48 KB) y precargada; sin subsets cirílico/griego/vietnamita | Presupuesto de peso y LCP | Build, diseño |
+| D-25 | El dominio de la CSP se resuelve en **postbuild** desde `SITE_DOMAIN` o `VITE_SITE_URL`; canónico **sin `www`** | Elimina un paso manual y un fallo de release | `.htaccess`, release |
+| D-26 | `npm audit` no bloqueante en CI y **bloqueante en la checklist de release** | No detener el desarrollo por CVE sin parche, sin bajar la exigencia de publicación | CI, release |
+
+---
+
 ## 4. Protocolo de cambios
 
 1. Toda nueva petición se contrasta con `02-alcance.md` (MoSCoW) y con las preguntas de control de alcance.
