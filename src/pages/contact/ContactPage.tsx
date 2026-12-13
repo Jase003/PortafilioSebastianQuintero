@@ -115,13 +115,11 @@ export default function ContactPage() {
     if (status === 'success') successHeading.current?.focus()
   }, [status])
 
-  // Anuncia solo el inicio y el fin del bloqueo, nunca cada segundo.
+  // Anuncia solo el fin del bloqueo, nunca el inicio (la alerta ya lo anuncia).
   useEffect(() => {
     const region = rateLimitAnnouncement.current
     if (!region) return
-    if (retrySeconds > 0 && previousRetry.current === 0) {
-      region.textContent = 'Demasiados envíos seguidos. Espera antes de reintentar.'
-    } else if (retrySeconds === 0 && previousRetry.current > 0 && serverCode === 'rate_limited') {
+    if (retrySeconds === 0 && previousRetry.current > 0 && serverCode === 'rate_limited') {
       region.textContent = 'Ya puedes volver a enviar el mensaje.'
     }
     previousRetry.current = retrySeconds
@@ -274,7 +272,7 @@ export default function ContactPage() {
               <p
                 ref={rateLimitAnnouncement}
                 role="status"
-                aria-live="assertive"
+                aria-live="polite"
                 className="sr-only"
               />
 
@@ -283,7 +281,9 @@ export default function ContactPage() {
                   <p className="text-sm font-semibold text-ink">
                     {isRateLimited
                       ? 'Demasiados envíos seguidos.'
-                      : messageForCode(serverCode)}
+                      : serverCode === 'rate_limited'
+                        ? 'Ya puedes volver a enviar.'
+                        : messageForCode(serverCode)}
                   </p>
                   {isRateLimited ? (
                     <p aria-hidden="true" className="mt-1 text-sm text-ink-muted">
