@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* ============================================================
+   Tokens canónicos — no modificar los 14 colores base.
+   Fuente: docs/design/tokens.json y README.md del repositorio.
+   ============================================================ */
+
+/* Modo Claro por defecto */
+:root {
+  --bg-primary: #FFFFFF;
+  --bg-surface: #F8F9FA;
+  --border-subtle: #E4E4E7;
+
+  --accent-primary: #880000;
+  --accent-hover: #660000;
+  --accent-text: #880000;
+
+  --text-primary: #000000;
+  --text-secondary: #52525B;
+
+  /* Derivados justificados por contraste (docs/design/01-sistema-visual.md §3.4) */
+  --accent-on-strong: #FFFFFF;
+  --border-strong: #8E8E93;
+  --focus-ring: #880000;
+  --overlay-scrim: rgba(0, 0, 0, 0.45);
+}
+
+/* Modo Oscuro Técnico */
+[data-theme='dark'] {
+  --bg-primary: #0A0A0A;
+  --bg-surface: #141414;
+  --border-subtle: #262626;
+
+  --accent-primary: #880000;
+  --accent-hover: #B30000;
+  --accent-text: #FF4D4D;
+
+  --text-primary: #FFFFFF;
+  --text-secondary: #A3A3A3;
+
+  --accent-on-strong: #FFFFFF;
+  --border-strong: #6B6B70;
+  --focus-ring: #FF4D4D;
+  --overlay-scrim: rgba(0, 0, 0, 0.65);
+}
+
+@theme inline {
+  --color-canvas: var(--bg-primary);
+  --color-surface: var(--bg-surface);
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-accent: var(--accent-primary);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-on-accent: var(--accent-on-strong);
+  --color-ink: var(--text-primary);
+  --color-ink-muted: var(--text-secondary);
+  --color-focus: var(--focus-ring);
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  --radius-card: 0.25rem;
+
+  --breakpoint-xs: 20rem;
+}

@@ -1,0 +1,44 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 648 >>
+stream
+BT /F2 22 Tf 1 0 0 1 72 760 Tm (CURRICULUM VITAE) Tj ET
+BT /F2 16 Tf 1 0 0 1 72 724 Tm (SEBASTIAN QUINTERO) Tj ET
+BT /F1 11 Tf 1 0 0 1 72 702 Tm (Desarrollador web - Estudiante de ingenieria) Tj ET
+BT /F1 11 Tf 1 0 0 1 72 680 Tm () Tj ET
+BT /F2 12 Tf 1 0 0 1 72 650 Tm (Documento provisional.) Tj ET
+BT /F1 10 Tf 1 0 0 1 72 630 Tm (Este archivo se reemplaza por el CV definitivo antes de publicar el sitio.) Tj ET
+BT /F1 10 Tf 1 0 0 1 72 612 Tm (Los datos personales y el dominio quedan pendientes de confirmacion.) Tj ET
+BT /F1 10 Tf 1 0 0 1 72 590 Tm () Tj ET
+BT /F1 10 Tf 1 0 0 1 72 570 Tm (Ver la version web del perfil en el portafolio.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000000950 00000 n 
+0000001020 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1095
+%%EOF
