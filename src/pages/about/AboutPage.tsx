@@ -36,7 +36,8 @@ export default function AboutPage() {
               </p>
             </div>
 
-            <section aria-labelledby="formacion" className="mt-10 rounded-card border border-line bg-surface p-6">
+            <div className="mt-10 grid gap-5 lg:grid-cols-12">
+            <section aria-labelledby="formacion" className="rounded-card border border-line bg-surface p-6 lg:col-span-5">
               <h2 id="formacion" className="text-xl font-semibold tracking-tight text-ink">
                 Formación
               </h2>
@@ -56,7 +57,7 @@ export default function AboutPage() {
               </dl>
             </section>
 
-            <section aria-labelledby="habilidades" className="mt-10 rounded-card border border-line bg-surface p-6">
+            <section aria-labelledby="habilidades" className="rounded-card border border-line bg-surface p-6 lg:col-span-7">
               <h2 id="habilidades" className="text-xl font-semibold tracking-tight text-ink">
                 Habilidades
               </h2>
@@ -74,7 +75,7 @@ export default function AboutPage() {
               </div>
             </section>
 
-            <section aria-labelledby="enfoque-trabajo" className="mt-10 rounded-card border border-line bg-surface p-6">
+            <section aria-labelledby="enfoque-trabajo" className="rounded-card border border-line bg-surface p-6 lg:col-span-12">
               <h2 id="enfoque-trabajo" className="text-xl font-semibold tracking-tight text-ink">
                 Enfoque de trabajo
               </h2>
@@ -86,6 +87,7 @@ export default function AboutPage() {
                 ))}
               </ul>
             </section>
+            </div>
 
             <div className="mt-10">
               <a
