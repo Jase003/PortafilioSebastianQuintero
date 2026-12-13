@@ -1,5 +1,5 @@
-@import 'tailwindcss';
-@source not "../../docs";
+@import 'tailwindcss' source(none);
+@source '../';
 
 /* ============================================================
    Tokens canónicos — no modificar los 14 colores base.

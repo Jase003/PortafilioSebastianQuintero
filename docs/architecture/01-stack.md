@@ -1,9 +1,11 @@
 # 01 · Stack, estructura y entornos
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.2 · **Fecha:** 2026-12-13
 **Autor:** `arquitecto` · **Estado:** propuesto (validación pendiente de `lead` y `revisor`)
 **Base:** `docs/requirements/01-vision.md` … `05-preguntas.md` (REQ-01…REQ-19, NFR-01…NFR-10, D-01…D-14, S-01…S-10, P-01…P-14).
 **Contratos vinculantes derivados:** `02-modelo-datos.md`, `03-contratos-api.md`, `04-adrs.md`.
+
+> **Revisión 1.2 (2026-12-13).** Se alinea la §5 con el refactor de estructura pedido en `feat/bento-glass-redesign` (`ADR-016`): las 7 rutas con datos pasan a ser **contenedores** (`src/pages/<ruta>/<Ruta><Page>.tsx`) y la presentación vive en `src/components/sections/**` y `src/components/ui/**`; `/contacto/gracias/` y `404` no se separan. Se añade la regla de límites que lo verifica en el `npm run lint` existente. **No cambia** el stack, las versiones, la estructura de `api/`, `shared/`, `db/`, `scripts/` ni ningún contrato de `02-modelo-datos.md` o `03-contratos-api.md`.
 
 > **Revisión 1.1 (2026-12-13) — notas, no reescritura del histórico.** Con la implementación de `feat/portfolio-mvp` cerrada y con gates verdes, esta revisión alinea el documento con el código real. Cambios respecto a la versión 1.0:
 >
@@ -56,6 +58,7 @@
 | Tema | Script externo de arranque (sin inline) para CSP estricta y sin FOUC | ADR-013 |
 | Imágenes y fuentes | `vite-imagetools` en build + fuentes autohospedadas con presupuesto cerrado | ADR-014 |
 | Presupuesto JS inicial | **≤ 110 KB gzip por ruta** (medido: 105,5 KB en el inicio) | ADR-015 |
+| Estructura del frontend | Contenedor por ruta con datos (`pages/<Page>.tsx`) + presentacional en `components/{sections,ui}` con variantes cerradas | ADR-016 |
 
 ---
 
@@ -160,13 +163,34 @@ portafolio-sebastian/
 ├─ src/                          # Aplicación React (navegador)
 │  ├─ main.tsx                   # entrada SSG + hidratación
 │  ├─ routes.tsx                 # manifiesto único de rutas (fuente de sitemap)
-│  ├─ pages/
-│  │  ├─ home/  projects/  project-detail/  about/  services/
-│  │  ├─ contact/  contact-thanks/  privacy/  not-found/
+│  ├─ pages/                      # CONTENEDORES: 7 rutas con datos, únicos con acceso a contenido (ADR-016)
+│  │  ├─ home/HomePage.tsx
+│  │  ├─ projects/ProjectsPage.tsx
+│  │  ├─ project-detail/ProjectDetailPage.tsx
+│  │  ├─ about/AboutPage.tsx
+│  │  ├─ services/ServicesPage.tsx
+│  │  ├─ contact/ContactPage.tsx        # + useContactSubmission.ts, messages.ts
+│  │  ├─ privacy/PrivacyPage.tsx
+│  │  ├─ contact-thanks/ThanksPage.tsx           # sin datos ni estado: no se separa (07 §3.4)
+│  │  └─ not-found/NotFoundPage.tsx              # sin datos ni estado: no se separa
 │  ├─ components/
 │  │  ├─ layout/                 # Header, Nav, MobileMenu, Footer, SkipLink, ThemeToggle
-│  │  ├─ ui/                     # Button, Card, Badge, Prose, Field, Alert, Container
-│  │  └─ seo/                    # buildHeadTags(), JsonLd, OgTags
+│  │  │                          # (excepción: puede leer @/content/site y @/content/profile)
+│  │  ├─ sections/               # PRESENTACIONAL por ruta: props tipadas, sin @/content ni hooks de estado
+│  │  │  ├─ home/                # HeroSection, ApproachSection, FeaturedProjectsSection, ContactCtaSection
+│  │  │  ├─ projects/            # ProjectsHeader, ProjectsFilterBar, ProjectsGrid,
+│  │  │  │                       # ProjectsEmptyState, ProjectsConstructionNotice
+│  │  │  ├─ project-detail/      # ProjectBreadcrumb, ProjectDetailHeader, ProjectCaseStudy, ProjectPager
+│  │  │  ├─ about/               # AboutHeader, EducationPanel, SkillsPanel, ApproachPanel,
+│  │  │  │                       # CvCallToAction, PortraitSlot
+│  │  │  ├─ services/            # ServicesHeader, ServiceCard
+│  │  │  ├─ contact/             # ContactHeader, ContactForm, ContactSuccess, ContactErrorAlert,
+│  │  │  │                       # ContactValidationSummary, ContactAside
+│  │  │  └─ privacy/             # PrivacyContent (Should)
+│  │  ├─ ui/                     # PRIMITIVAS con variantes cerradas (ADR-016 + docs/design/08 §3)
+│  │  │                          # ButtonLink/Button, Card, Pill, Section, SectionHeader, Field
+│  │  │                          # + Container (composición interna), ProjectCard, ServiceIcon
+│  │  └─ seo/                    # Seo, JsonLd
 │  ├─ content/                   # CONTENIDO EDITABLE POR EL AUTOR
 │  │  ├─ site.ts                 # navegación, defaults SEO, versión de política
 │  │  ├─ profile.ts              # datos de perfil, enlaces, CV, formación
@@ -181,6 +205,7 @@ portafolio-sebastian/
 │  │  ├─ seo.ts                  # RouteMeta → etiquetas (puro, usado en build y cliente)
 │  │  ├─ format.ts               # Intl es-CO, fechas, textos
 │  │  ├─ contact-client.ts       # fetch tipado al API + mapeo de errores
+│  │  ├─ contact-validation.ts   # validación de ayuda + microcopy por campo (solo contenedor)
 │  │  └─ theme.ts                # lectura/escritura de preferencia
 │  ├─ styles/                    # tokens.css (@theme), base.css, print.css
 │  └─ types/                     # augmentations locales
@@ -226,8 +251,36 @@ portafolio-sebastian/
 | `src/content/**` sólo importa `shared/**` (tipos) y `src/content/types.ts` | ESLint |
 | Ningún secreto con prefijo `VITE_` | `verify-build.ts` (regex de claves) + revisión |
 | Toda ruta pública nace en `src/routes.tsx` | `verify-build.ts` compara manifiesto ↔ HTML generado ↔ sitemap |
+| `src/components/sections/**` y `src/components/ui/**` **no** importan `@/content/**`, `@/lib/contact-client`, `@/lib/contact-validation`, `@/lib/theme` ni `@/lib/seo` como valor (solo `import type`) | ESLint `@typescript-eslint/no-restricted-imports` con `allowTypeImports`, bloque por carpeta; corre en `npm run lint`, ya incluido en `npm run ci` |
+| `src/components/sections/**` y `src/components/ui/**` no leen `import.meta.env` ni llaman a hooks de React (`use*`) | ESLint `no-restricted-syntax` con `MetaProperty[meta.name='import']` y `CallExpression[callee.name=/^use[A-Z]/]` (AC-ARQ-02); mismo bloque |
+| `src/components/ui/**` no importa `@/components/sections/**` ni `@/pages/**`; `src/components/sections/**` no importa `@/pages/**` ni `@/layouts/**` | Misma regla, bloques separados por carpeta (dirección única contenedor → sections → ui) |
+| Solo `src/pages/<ruta>/<Page>.tsx` importa `@/content/**` como valor y **0 `className`**; `src/components/layout/**`, `ThanksPage` y `NotFoundPage` son las excepciones declaradas (`site`/`profile`, y `Seo` para el título) | ESLint + `grep -rn "from '@/content" src/components` y `grep -c "className=" src/pages/*/<Page>.tsx` en revisión |
 
-**Por qué:** el contrato (sección `03-contratos-api.md`) y el contenido son las dos únicas fuentes que frontend y backend comparten; cualquier cruce directo entre `src` y `api` rompe la independencia de despliegue.
+La regla de límites descrita vive en el bloque de configuración de ESLint para `src/components/{sections,ui}` añadido junto a la regla existente de `api/**`/`db/**`; **no se crean scripts nuevos**: se ejecuta en el `npm run lint` (`eslint .`) que ya forma parte de `npm run ci`. El detalle de los límites, variantes y criterios de "listo" está en `ADR-016`.
+
+```js
+// eslint.config.js — bloque nuevo; sustituye la regla del bloque src/**, así que
+// debe repetir los patrones de api/** y db/** para no perder esa restricción.
+{
+  files: ['src/components/{sections,ui}/**/*.{ts,tsx}'],
+  rules: {
+    '@typescript-eslint/no-restricted-imports': ['error', { patterns: [
+      { group: ['api/*', 'api/**', 'db/*', 'db/**'], message: '…' },
+      { group: ['@/content', '@/content/**'], allowTypeImports: true, message: 'El contenido lo resuelve el contenedor (ADR-016).' },
+      { group: ['@/lib/contact-client', '@/lib/contact-validation', '@/lib/theme', '@/lib/seo'], allowTypeImports: true, message: 'Sin red, contrato, tema ni SEO en presentacional (ADR-016).' },
+      { group: ['@/pages/**', '@/layouts/**', '@/components/seo/**'], message: 'Dirección única: contenedor → sections → ui (ADR-016).' },
+    ]}],
+    'no-restricted-syntax': ['error',
+      { selector: "MetaProperty[meta.name='import']", message: 'La configuración de entorno es del contenedor (ADR-016).' },
+      { selector: "CallExpression[callee.name=/^use[A-Z]/]", message: 'Sin hooks en presentacional: el estado de UI vive en el contenedor (ADR-016 / AC-ARQ-02).' },
+    ],
+  },
+},
+// Bloque adicional SOLO para src/components/ui/**:
+// { group: ['@/components/sections/**'], message: 'ui no depende de sections (ADR-016).' }
+```
+
+**Por qué:** el contrato (sección `03-contratos-api.md`) y el contenido son las dos únicas fuentes que frontend y backend comparten; cualquier cruce directo entre `src` y `api` rompe la independencia de despliegue. Del mismo modo, el contenido solo lo lee el contenedor de la ruta: así una tarjeta o una píldora se puede reutilizar, probar y reestilizar sin arrastrar el modelo de contenido ni el SEO.
 
 ---
 

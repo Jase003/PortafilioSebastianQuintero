@@ -5,7 +5,7 @@ export const proyectoAcademico2: Project = {
   title: 'Proyecto académico 2 — [PENDIENTE]',
   summary:
     '[PENDIENTE] Segundo caso de estudio. Si el material aún no está listo, mantén este borrador sin publicar.',
-  featured: false,
+  featured: true,
   year: 2026,
   type: 'academico',
   technologies: ['Node.js', 'PostgreSQL'],

@@ -107,6 +107,7 @@ Registradas por el `lead` al resolver preguntas abiertas durante la construcció
 | D-32 | Catch-all `/api/*` → `404 not_found` del contrato, con CORS y `Vary` | Cierra la divergencia con el contrato | API |
 | D-33 | El `noindex` global se mantiene hasta que el contenido real pase `STRICT_CONTENT=1` | No indexar un portafolio con placeholders | `.htaccess`, release |
 | D-34 | Tras el rediseño, la línea base de JS inicial se re-mide en **106,92 KB gzip** (vendor 95,53 + app 11,39, zlib nivel 6; nivel 9 = 106,76 KB); umbral blando 107 KB y gate duro 110 KB | +1,34 KB por la ventana de código, iconos SVG inline y píldoras; sin dependencias nuevas | Presupuesto, QA, release |
+| D-35 | La línea base de **CSS se re-mide en 7,0 KB gzip** (base `a438be9`: 7,07 KB; refactor: 6,98 KB) | El objetivo de 6,6 KB era anterior al WIP del autor (`item-menu`, navbar, secciones). El refactor **redujo** el CSS; no se sube el presupuesto por comodidad | QA, release, diseño |
 
 ### Rediseño visual (Bento Grid técnico + Glassmorphism sutil)
 
