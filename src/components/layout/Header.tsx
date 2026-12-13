@@ -24,6 +24,16 @@ export function Header() {
     }
   }, [open])
 
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const handleBackdropClick = (event: MouseEvent) => {
+      if (event.target === dialog) closeMenu()
+    }
+    dialog.addEventListener('click', handleBackdropClick)
+    return () => dialog.removeEventListener('click', handleBackdropClick)
+  }, [])
+
   function closeMenu() {
     setOpen(false)
     triggerRef.current?.focus()
