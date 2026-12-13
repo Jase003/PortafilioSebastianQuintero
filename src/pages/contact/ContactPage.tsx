@@ -399,6 +399,8 @@ export default function ContactPage() {
                 />
               </div>
 
+              <input type="hidden" name="policyVersion" value={privacyPolicy.version} />
+
               <div>
                 <div className="flex items-start gap-3">
                   <input
