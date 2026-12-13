@@ -122,7 +122,8 @@ Todo se define en `deploy/.htaccess` (fuente única, copiada al artefacto):
 | `X-Frame-Options` | `DENY` | cabecera |
 | `Permissions-Policy` | cámara, micrófono, geolocalización, pago, USB… deshabilitados | cabecera |
 | HTML/XML/TXT/JSON | `max-age=0, must-revalidate` | evita HTML obsoleto de LiteSpeed (RT-07) |
-| `/assets/*`, `/fonts/*` | `public, max-age=31536000, immutable` | nombre con hash |
+| `/assets/*` | `public, max-age=31536000, immutable` | nombre con hash |
+| `/fonts/*` | `public, max-age=604800, must-revalidate` | nombre sin hash; se revalida semanalmente |
 | `/cv/*` | `max-age=3600, must-revalidate` + `X-Robots-Tag: noindex` | cabecera |
 | `/og/*`, `/img/*` | `public, max-age=604800` | cabecera |
 | Compresión | DEFLATE/Brotli si el host lo soporta; LiteSpeed comprime en servidor | `curl.exe --compressed -sI` |
