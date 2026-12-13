@@ -33,6 +33,8 @@
     0 2px 6px -2px rgba(0, 0, 0, 0.08);
   --glass-bg: color-mix(in srgb, var(--bg-primary) 84%, transparent);
   --glass-border: color-mix(in srgb, var(--text-secondary) 80%, transparent);
+  /* Fondo de la barra de navegación: claro translúcido; oscuro conserva el negro. */
+  --nav-bg: color-mix(in srgb, var(--bg-primary) 82%, transparent);
   --glass-blur: 12px;
   --glass-fallback-bg: var(--bg-primary);
   --glass-fallback-border: var(--border-strong);
@@ -71,7 +73,8 @@
   --elevation-elevated:
     0 16px 40px -12px rgba(10, 10, 10, 0.8),
     inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
-  --glass-bg: color-mix(in srgb, var(--bg-primary) 88%, transparent);
+  --glass-bg: color-mix(in srgb, var(--bg-primary) 50%, transparent);
+  --nav-bg: rgba(0, 0, 0, 0.7);
 }
 
 @theme inline {

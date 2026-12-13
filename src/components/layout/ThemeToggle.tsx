@@ -10,7 +10,7 @@ export function ThemeToggle() {
       onClick={() => applyTheme(theme === 'dark' ? 'light' : 'dark')}
       aria-label="Tema oscuro"
       aria-pressed={theme === 'dark'}
-      className="control inline-flex h-11 w-11 items-center justify-center rounded-control border border-glassline text-ink hover:bg-surface"
+      className="control inline-flex h-11 w-11 items-center justify-center rounded-control border-2 border-glassline text-ink hover:bg-surface"
     >
       <svg
         aria-hidden="true"
