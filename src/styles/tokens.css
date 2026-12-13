@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@source not "../../docs";
 
 /* ============================================================
    Tokens canónicos — no modificar los 14 colores base.
@@ -97,6 +98,7 @@
   --shadow-control: var(--elevation-control);
   --shadow-elevated: var(--elevation-elevated);
   --color-glassline: var(--glass-border);
+  --color-scrim: var(--overlay-scrim);
 
   --breakpoint-xs: 20rem;
 }

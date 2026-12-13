@@ -37,14 +37,6 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
-
-    .lift:hover {
-      transform: none;
-    }
-
-    .pulse-dot {
-      animation: none;
-    }
   }
 
   body {
@@ -176,6 +168,36 @@
     .glass-surface {
       background-color: var(--glass-fallback-bg);
       border-color: var(--glass-fallback-border);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @supports not (background: color-mix(in srgb, currentColor 50%, transparent)) {
+    .glass-surface {
+      background-color: var(--glass-fallback-bg);
+      border-color: var(--glass-fallback-border);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .glass-surface {
+      background-color: var(--glass-fallback-bg);
+      border-color: var(--glass-fallback-border);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .glass-surface {
+      background-color: Canvas;
+      border: 1px solid CanvasText;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow: none;
     }
   }
 
@@ -337,6 +359,20 @@
   .scroll-locked {
     overflow: hidden;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lift:hover {
+      transform: none;
+    }
+
+    .pulse-dot {
+      animation: none;
+    }
+
+    .service-card::before {
+      transition: none;
+    }
+  }
 }
 
 @media print {
@@ -361,6 +397,23 @@
   .skip-link,
   button {
     display: none !important;
+  }
+
+  header {
+    position: static !important;
+  }
+
+  .glass-surface {
+    background: #FFFFFF !important;
+    border-color: #CCCCCC !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .lift {
+    transform: none !important;
+    box-shadow: none !important;
   }
 
   a {
