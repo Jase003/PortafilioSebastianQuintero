@@ -1,8 +1,10 @@
 # 03 · Páginas y componentes
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.0 · **Fecha:** 2026-12-13
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
 **Autor:** `diseno` · **Estado:** propuesto
 **Depende de:** `01-sistema-visual.md` y `tokens.json` (valores), `docs/architecture/01-stack.md` (rutas y estructura), `02-modelo-datos.md` §10 (campos de contenido), `03-contratos-api.md` (formulario), `05-plan-implementacion.md` (H0–H7).
+
+> **Revisión 1.1 (2026-12-13).** Sincronización con la implementación: el estado de éxito del formulario sustituye solo al formulario y conserva la cabecera y el `<h1>` de la página. Sin cambios en rutas, jerarquía ni componentes.
 
 ---
 
@@ -550,7 +552,7 @@ lead: [PENDIENTE: qué conviene contar en el mensaje]
 | `invalid` (422) | Resumen arriba + mensajes por campo + foco al primer campo inválido | `role="alert"` + `aria-describedby` |
 | `throttled` (429) | Alerta con tiempo de espera y cuenta atrás | `role="alert"` |
 | `failed` (5xx/red) | Alerta con correo alternativo y botón "Reintentar" | `role="alert"` |
-| `success` (200) | Bloque de confirmación en lugar del formulario | `role="status"` + foco al H2 de confirmación |
+| `success` (200) | Bloque de confirmación en lugar del formulario; la cabecera y el `<h1>` de la página permanecen | `role="status"` + foco al H2 de confirmación |
 
 **Accesibilidad**
 
@@ -667,7 +669,7 @@ Nomenclatura alineada con `docs/architecture/01-stack.md` §5 (`components/layou
 | `Field` | Envoltorio de campo | `text`, `email`, `textarea`, `radio-group`, `select`, `checkbox` | Reposo, hover, focus, error, disabled, readonly | Alto 44 px (textarea 160 px mínimo), borde `--border-strong`, radio `--radius-sm` | `<label for>`, `aria-describedby`, `aria-invalid`, `aria-required` |
 | `FieldMessage` | Ayuda o error de campo | `hint`, `error` | Única | `--text-xs`, separación 8 px | `id` referenciado por `aria-describedby`; el error empieza por icono `alert` |
 | `ErrorSummary` | Resumen de errores | `form` | Solo tras 422 | Bloque con borde de acento, H2 "Revisa estos campos", lista de enlaces a cada campo | `role="alert"`, `tabindex="-1"` en el contenedor, enlaces a `#campo` |
-| `FormStatus` | Región de estado del envío | `submitting`, `success`, `error` | Dinámico | Bloque bajo el botón o sustituto del formulario | `role="status"`/`alert`, sin mover el foco salvo en el éxito |
+| `FormStatus` | Región de estado del envío | `submitting`, `success`, `error` | Dinámico | Bloque bajo el botón; en éxito sustituye solo al formulario (nunca a la página) | `role="status"`/`alert`, sin mover el foco salvo en el éxito |
 | `AvailabilityNote` | Disponibilidad | `open`, `closed` | Única | `--text-xs`, punto 8 px + texto | Texto obligatorio; el punto es decorativo |
 | `Icon` | Icono SVG | 12 iconos | — | 16/20/24 px, trazo 1.75 | `aria-hidden` salvo que sea la única etiqueta |
 

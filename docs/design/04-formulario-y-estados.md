@@ -1,9 +1,11 @@
 # 04 · Formulario de contacto y estados
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.0 · **Fecha:** 2026-12-13
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
 **Autor:** `diseno` · **Estado:** propuesto
 **Fuente vinculante del contrato:** `docs/architecture/03-contratos-api.md` §4 (campos y límites), §5 (catálogo de errores), §7 (idempotencia y timeouts), §8 (rama sin JS); `shared/contact-contract.ts` es la fuente ejecutable.
 **Pantalla:** `/contacto/` (H6). Página de confirmación sin JS: `/contacto/gracias/`.
+
+> **Revisión 1.1 (2026-12-13).** Sincronización con la implementación cerrada, sin cambios de diseño: (1) una sola región `alert` activa — resumen y alerta global nunca coexisten; (2) honeypot oculto fuera de pantalla, nunca `display:none`; (3) el éxito sustituye el formulario pero conserva la cabecera y el `<h1>` de la página. El resto del documento (campos, límites y microcopy) no cambia.
 
 > Regla de oro: el **código** es el contrato, el **mensaje** es presentación. El frontend mapea `code → microcopy` y **nunca** interpreta, compara ni muestra `error.message` del servidor. El servidor es la autoridad de validación; la validación del cliente es una ayuda (US-07).
 
@@ -18,7 +20,7 @@ H1: Hablemos
 lead: [PENDIENTE: qué conviene contar en el mensaje]
 
 [ texto de obligatoriedad: "Los campos con * son obligatorios" ]
-[ (solo tras 422) resumen de errores — role="alert" ]
+[ (solo tras 422) resumen de errores — role="alert"; nunca junto a una alerta global ]
 
 label "Nombre" *            input text      maxlength 80
 label "Correo electrónico" * input email     maxlength 254
@@ -74,7 +76,7 @@ Regla: el contador del mensaje se actualiza en cada pulsación pero **no** es un
 </div>
 ```
 
-- Técnica de ocultación: `position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;` en el contenedor. **Prohibido** `display:none`/`visibility:hidden` (los bots suelen saltarlos).
+- Técnica de ocultación: contenedor `position:absolute` desplazado fuera de pantalla (por ejemplo `left:-9999px`), `width:1px; height:1px; overflow:hidden; white-space:nowrap;`. `clip-path:inset(50%)` es una alternativa equivalente. **Prohibido** `display:none`/`visibility:hidden` (los bots suelen saltarlos).
 - No es enfocable, no se anuncia (`aria-hidden="true"` en el contenedor), no recibe foco por clic.
 - Si llega relleno, el servidor responde `200` sintético: el usuario (bot) ve el mismo éxito. El frontend **no** hace nada especial: trata el `200` como éxito.
 - `formElapsedMs`: se calcula en el envío (`performance.now()` − instante de montaje, redondeado a entero) y se envía como número. No se muestra ni se valida en cliente. Si el servidor descarta silenciosamente por `< 2500 ms`, el visitante ve éxito: comportamiento aceptado por contrato.
@@ -203,7 +205,7 @@ Al recibir `422` (o al detectar errores en cliente antes de enviar):
 2. El contenedor tiene `role="alert"` para que se anuncie en el momento en que aparece.
 3. **El foco va al primer campo inválido**, no al resumen (US-07). Al recibir el foco, el lector anuncia etiqueta + mensaje por `aria-describedby`. Es una decisión consciente: se acepta el posible doble anuncio a cambio de cumplir el criterio literal y dejar al usuario en el campo que debe corregir.
 4. Los valores introducidos se conservan íntegros (incluidos los que el servidor rechazó).
-5. Los mensajes por campo **no** son regiones vivas: se anuncian al enfocar el campo. Solo el resumen y la alerta global son `role="alert"`.
+5. Los mensajes por campo **no** son regiones vivas: se anuncian al enfocar el campo. Solo el resumen y la alerta global son `role="alert"`, y **nunca se renderizan a la vez** (§8).
 6. Si el usuario corrige todos los campos, el resumen se retira al siguiente envío correcto o al primer cambio que deje cero errores visibles.
 
 Sin errores, no se renderiza resumen ni espacio reservado: el formulario no "salta".
@@ -231,7 +233,7 @@ idle ──submit──▶ submitting ──200──▶ success
 | `invalid` | Resumen `role="alert"` + mensajes por campo | Alerta automática | Al **primer campo inválido** |
 | `throttled` | Alerta `role="alert"`; botón con `aria-disabled="true"` y cuenta atrás visible en su etiqueta ("Espera 00:42"); ignora activaciones sin perder el foco | Alerta + un único `role="status"` cuando se habilita de nuevo: "Ya puedes volver a enviar el mensaje." | Se queda donde está |
 | `failed` | Alerta `role="alert"` con canal alternativo; botón vuelve a "Enviar mensaje"; aparece "Reintentar" (usa la **misma** `Idempotency-Key`) | Alerta automática | No se mueve |
-| `success` | El formulario se sustituye por el bloque de confirmación; se conserva la cabecera de la página | `role="status"` en el párrafo "Tu mensaje se guardó correctamente." | Al `<h2>` de confirmación (`tabindex="-1"`) |
+| `success` | El formulario se sustituye por el bloque de confirmación; **la cabecera y el `<h1>` de la página permanecen** | `role="status"` en el bloque de confirmación | Al `<h2>` de confirmación (`tabindex="-1"`) |
 
 **Detalles de `submitting`**
 
@@ -259,6 +261,8 @@ idle ──submit──▶ submitting ──200──▶ success
 
 ### 6.1 Éxito con JS (bloque en la página)
 
+El bloque se renderiza **en el lugar del formulario**, dentro del contenedor de la página: la cabecera y el `<h1>` no se desmontan ni cambian. El formulario desaparece; la página sigue siendo la misma.
+
 ```text
 [H2 "Mensaje enviado"]  (foco al recibirlo)
 ▸ role="status": "Tu mensaje se guardó correctamente."
@@ -268,7 +272,7 @@ idle ──submit──▶ submitting ──200──▶ success
 [ Volver al inicio ] · [ Escribir otro mensaje ]   ← enlaces secundarios
 ```
 
-- El bloque sustituye al formulario **solo si se recibió `200`**, es decir, después de `COMMIT` en el servidor (ADR-011). Nunca se confirma antes.
+- El bloque sustituye **únicamente al formulario**, nunca a la página, y solo si se recibió `200`, es decir, después de `COMMIT` en el servidor (ADR-011). Nunca se confirma antes.
 - Fecha y hora con `Intl.DateTimeFormat('es-CO', { dateStyle:'long', timeStyle:'short' })` y `<time datetime="…">`.
 - No se muestra `submissionId` (opaco y sin utilidad para el visitante).
 - "Escribir otro mensaje" remonta el formulario con una `Idempotency-Key` nueva.
@@ -315,7 +319,7 @@ Requisitos del formulario sin JS:
 | Contador del mensaje | `role="status"` solo en el umbral de 100 restantes | Al cruzar el umbral | "Quedan 100 caracteres" |
 | `aria-busy` | En `<form>` | Durante `submitting` | `true` |
 
-Reglas: máxime una región `alert` activa a la vez; las regiones se vacían al reintentar para que el lector vuelva a anunciar; no se usa `aria-live="assertive"` manual (se usa `role="alert"`).
+Reglas: **una sola región `alert` activa a la vez**. Si hay errores de campo, se renderiza únicamente el resumen (la alerta global no aparece); la alerta global solo se usa cuando no hay errores de campo que listar. Las regiones se vacían al reintentar para que el lector vuelva a anunciar; no se usa `aria-live="assertive"` manual (se usa `role="alert"`).
 
 ---
 

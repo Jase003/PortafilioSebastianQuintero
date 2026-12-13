@@ -1,9 +1,11 @@
 # 05 · Accesibilidad (WCAG 2.2 AA)
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.0 · **Fecha:** 2026-12-13
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
 **Autor:** `diseno` · **Estado:** propuesto
 **Requisito que implementa:** NFR-02 (WCAG 2.2 AA en todas las páginas: contraste 4,5:1, foco visible, teclado completo, objetivos táctiles ≥ 24×24 px, landmarks, jerarquía de encabezados, `prefers-reduced-motion`, zoom 200 % sin pérdida de contenido).
 **Vinculante también por:** ADR-009 (patrones obligatorios), US-02, US-07, US-09, US-11, US-12, `03-contratos-api.md` (formulario).
+
+> **Revisión 1.1 (2026-12-13).** Sincronización con la implementación: al navegar entre rutas en cliente el foco va a `main#contenido` (no al `<h1>`) y se anuncia la página con `role="status"` ("Página cargada: {h1}"). Se actualiza A11Y-KBD-10 y el guion de §13.1. El resto de criterios no cambia.
 
 > Este documento no es una recomendación: cada fila es un criterio de aceptación que `qa` puede verificar sin interpretar. Si un criterio no se puede verificar, es un defecto de esta especificación: se devuelve a `diseno`.
 
@@ -51,7 +53,7 @@
 | A11Y-KBD-07 | El grupo de radios del motivo se recorre con flechas (comportamiento nativo); `Space` marca, sin selección inicial | 2.1.1 | Prueba de teclado |
 | A11Y-KBD-08 | Los enlaces abren en la misma pestaña salvo los externos y la política de privacidad (pestaña nueva, siempre con aviso accesible) | 3.2.5 | Inspección de `target`/`rel` y del texto oculto |
 | A11Y-KBD-09 | No se interceptan atajos de una sola tecla ni se reasignan teclas del navegador | 2.1.4, 3.2.1 | Búsqueda de `keydown` globales |
-| A11Y-KBD-10 | Tras navegar a otra ruta (cliente), el foco va al `<h1>` (`tabindex="-1"`) y el `document.title` cambia; no se resetea el scroll sin motivo | 2.4.3, 2.4.2 | Navegación interna con teclado y lector |
+| A11Y-KBD-10 | Tras navegar a otra ruta (cliente), el foco va a `<main id="contenido">` (`tabindex="-1"`) y un `role="status"` del layout anuncia "Página cargada: {h1}"; el `document.title` cambia y no se resetea el scroll sin motivo | 2.4.3, 2.4.2, 4.1.3 | Navegación interna con teclado y lector |
 | A11Y-KBD-11 | El orden de tabulación coincide con el orden visual en 320, 768, 1024 y 1440 px | 2.4.3 | Recorrido visual con foco resaltado |
 | A11Y-KBD-12 | Nunca se aplica `disabled` a un botón que tiene el foco (ni en envío ni en espera): se usa `aria-disabled="true"` y se ignoran las activaciones, para no perder el foco ni el contexto | 2.4.3, 3.2.2 | Prueba de envío y de 429 con teclado: el foco sigue en el botón |
 
@@ -242,7 +244,8 @@
 5. En `/proyectos/`: recorrer los radios con flechas; comprobar que el contador se anuncia.
 6. En `/contacto/`: enviar vacío; verificar el foco en el primer campo inválido y el resumen.
 7. A 320 px: abrir el menú, recorrer sus enlaces, cerrar con `Escape` y confirmar que el foco vuelve al botón.
-8. Evidencia: vídeo o captura por ruta con la ruta del foco visible.
+8. Desde una ruta, activar un enlace interno: el foco queda en `main#contenido` y el lector anuncia "Página cargada: {h1}"; el scroll queda al inicio del contenido.
+9. Evidencia: vídeo o captura por ruta con la ruta del foco visible.
 
 ### 13.2 Lector de pantalla (NVDA en Chrome; VoiceOver en Safari/iOS)
 

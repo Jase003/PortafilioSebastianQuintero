@@ -1,9 +1,11 @@
 # 06 · Handoff para `frontend`
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.0 · **Fecha:** 2026-12-13
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
 **Autor:** `diseno` · **Estado:** propuesto
 **Para:** `frontend` (implementación), `revisor` (criterios de rechazo), `qa` (verificación visual).
 **Vinculante:** `docs/design/tokens.json` + `01-sistema-visual.md`. Los valores salen de ahí; este documento explica cómo llevarlos al código sin inventar.
+
+> **Revisión 1.1 (2026-12-13).** Sincronización documental con la implementación cerrada. Cambian cifras y estados, no decisiones de diseño: (1) presupuesto de JS inicial **110 KB gzip por ruta** (ADR-015) con la medición real de 105,5 KB; (2) estado de éxito que conserva la cabecera y el `<h1>`; (3) una sola región `alert` activa; (4) honeypot fuera de pantalla (nunca `display:none`); (5) cambio de tema sin transición de color; (6) anuncio y foco al cambiar de ruta. El detalle verificable está en §16.
 
 ---
 
@@ -29,7 +31,7 @@
 | `src/styles/base.css` | Reset mínimo, `body`, `::selection`, `:focus-visible`, enlaces, regla global de `prefers-reduced-motion`, `.skip-link`, `.container-page`, `.prose`, `.ui-transition` |
 | `src/styles/print.css` | Reglas de `@media print` de §13 de `01-sistema-visual.md` |
 | `public/theme-init.js` | Arranque de tema (~0,4 KB, sin dependencias) |
-| `public/fonts/inter-latin-var.woff2` | Fuente variable subset latin |
+| `public/fonts/inter-latin.woff2` | Fuente variable subset latin (archivo único, ~47 KB) |
 | `public/favicon.svg`, `public/apple-touch-icon.png`, `public/site.webmanifest` | Identidad mínima (P-13) |
 
 Prohibido crear: `tailwind.config.js` (Tailwind 4 es CSS-first), archivos de tema por componente, `@import` de fuentes, hojas de estilo por pantalla y cualquier `style={}` con color.
@@ -247,7 +249,7 @@ No se declara foco por componente salvo que el elemento tenga `overflow: hidden`
 | Clave de almacenamiento | `theme` con valores `"light"` o `"dark"` |
 | Destino | `document.documentElement.dataset.theme` |
 | Sin dependencias | No importa nada, no usa `window.onload`, no toca el DOM del cuerpo |
-| CSP | Compatible con `script-src 'self'` (ADR-013); sin `eval`, sin estilos en línea |
+| CSP | `theme-init.js` es externo y **no** añade hashes (ADR-013). El SSG emite **3 scripts inline** (estado de hidratación y datos de ruta) que `postbuild` autoriza con sus hashes SHA-256 en `script-src`; nunca `unsafe-inline`. `beasties` está desactivado: no hay `<style>` inline y `style-src 'self'` se cumple sin hashes de estilo |
 
 ### 7.2 Algoritmo (orden exacto)
 
@@ -263,9 +265,10 @@ No se declara foco por componente salvo que el elemento tenga `overflow: hidden`
 1. Estado inicial del componente: leer `document.documentElement.dataset.theme` **después de montar** (efecto), no durante el render, para no provocar desajuste de hidratación. El HTML prerenderizado lleva `aria-pressed="false"` y se sincroniza al hidratar.
 2. Al activar: `next = actual === 'dark' ? 'light' : 'dark'`; escribir `dataset.theme`; guardar en `localStorage` dentro de `try/catch`; actualizar `aria-pressed` (`true` si el tema resultante es oscuro) y el `<meta name="theme-color">` activo.
 3. No se mueve el foco, no se recarga, no se anuncia nada por `aria-live` (el propio estado del botón ya lo comunica).
-4. Nombre accesible constante "Tema oscuro"; el icono cambia (`moon` en claro como invitación, `sun` en oscuro) y es decorativo.
-5. No se escucha `matchMedia` después de la elección del usuario: la preferencia guardada manda. Sin preferencia guardada, cada carga sigue al sistema (simplificación aceptada en MVP).
-6. El `<meta name="theme-color">` se declara dos veces con `media` (claro/oscuro) y el script/toggle actualiza el valor del meta sin `media`; sin JS, los dos `media` cubren el caso.
+4. El cambio es **instantáneo**: no hay transición de color global. Mientras se repinta, el documento lleva la clase temporal `theme-switching` que anula todas las transiciones (`transition: none !important` en `base.css`); se retira dos frames después. Un `transition-colors` de un control nunca interpola el color entre temas.
+5. Nombre accesible constante "Tema oscuro"; el icono cambia (`moon` en claro como invitación, `sun` en oscuro) y es decorativo.
+6. No se escucha `matchMedia` después de la elección del usuario: la preferencia guardada manda. Sin preferencia guardada, cada carga sigue al sistema (simplificación aceptada en MVP).
+7. El `<meta name="theme-color">` se declara dos veces con `media` (claro/oscuro) y el script/toggle actualiza el valor del meta sin `media`; sin JS, los dos `media` cubren el caso.
 
 ### 7.4 Pruebas de "sin FOUC" (obligatorias antes de cerrar H1)
 
@@ -276,7 +279,8 @@ No se declara foco por componente salvo que el elemento tenga `overflow: hidden`
 | Valor corrupto | Guardar `theme=blue`, recargar | Se aplica la preferencia del sistema, sin errores en consola |
 | `localStorage` bloqueado | Navegación privada/iframe con almacenamiento restringido | Se aplica el sistema; no hay excepción no capturada |
 | JS desactivado | Bloquear JavaScript | Sitio en claro, navegable, sin contenido oculto |
-| Navegación interna | Cambiar de ruta 3 veces con cada tema | Sin parpadeo ni cambio de tema |
+| Navegación interna | Cambiar de ruta 3 veces con cada tema | Sin parpadeo ni cambio de tema; el foco pasa a `main#contenido` y un `role="status"` anuncia "Página cargada: {h1}" |
+| Cambio de tema con transiciones activas | Conmutar el tema con un control que tiene `transition-colors` | El color cambia en un solo frame (sin interpolación); la clase `theme-switching` se retira sin dejar transiciones pendientes |
 
 Herramienta: DevTools → Rendering → "Paint flashing" + Performance → Screenshots; y grabación a 60 fps del primer segundo.
 
@@ -296,6 +300,9 @@ Herramienta: DevTools → Rendering → "Paint flashing" + Performance → Scree
 | Sin JS | El `<form>` prerenderizado apunta al API con `application/x-www-form-urlencoded`; el `303` lleva a `/contacto/gracias/` |
 | Mensajes | Se mapea por `code`; **nunca** se muestra `error.message` |
 | Preselección | Leer `motivo`/`servicio` de `location.search`, validar contra el catálogo y limpiar la URL con `history.replaceState` |
+| Honeypot | Contenedor fuera de pantalla (`position:absolute`, desplazado a la izquierda, 1×1, `overflow:hidden`), `aria-hidden="true"`, input `tabindex="-1"`, `autocomplete="off"`, `maxlength=100`. **Nunca** `display:none` ni `visibility:hidden` |
+| Alertas | Una sola región `alert` activa: la alerta global (429/5xx/red/4xx de protocolo) y el resumen de campos **nunca** coexisten; si hay errores de campo, se muestra solo el resumen |
+| Éxito | Se sustituye **solo el formulario** dentro de la página: la cabecera y el `<h1>` permanecen. El bloque de confirmación es `role="status"` y el foco va a su `<h2>` (`tabindex="-1"`) |
 
 El detalle de estados, anuncios y microcopy está en `04-formulario-y-estados.md`; este documento solo fija el cómo técnico. Cualquier divergencia se resuelve a favor de `04`.
 
@@ -329,7 +336,7 @@ Prohibido: duplicar textos en componentes, concatenar strings de negocio ("+ 3 a
 
 - `vite-imagetools`: AVIF + WebP, anchos `[320, 640, 960, 1280]`, calidad 55–65 (ADR-014). Siempre `width`/`height` explícitos.
 - `decoding="async"` en todas; `alt` desde el contenido; nunca `alt` generado con el título del proyecto.
-- Fuente: `@font-face` con `font-display: swap`, `font-family: "Inter Variable"`, `src: url("/fonts/inter-latin-var.woff2") format("woff2-variations")`, `font-weight: 400 700`, `unicode-range` latin. `preload` con `crossorigin` solo de ese archivo.
+- Fuente: `@font-face` con `font-display: swap`, `font-family: "Inter Variable"`, `src: url("/fonts/inter-latin.woff2") format("woff2-variations")`, `font-weight: 100 900` (eje variable completo; la interfaz usa 400–700 según `01-sistema-visual.md`) y `unicode-range` latin. `preload` con `crossorigin` solo de ese archivo. Medición real del build: **47 KB en un único `woff2`**.
 - Prohibido: `@import` de fuentes, más de un `woff2`, iconos como imágenes, `background-image` con texto.
 
 ---
@@ -338,11 +345,11 @@ Prohibido: duplicar textos en componentes, concatenar strings de negocio ("+ 3 a
 
 | Regla | Verificación |
 |---|---|
-| JS inicial ≤ 95 KB gzip por ruta | `build:analyze` + gate de CI |
+| JS inicial ≤ **110 KB gzip por ruta** (ADR-015). Medición real del build: **105,5 KB** en el inicio (`vendor-react` 95,5 KB + `app` 10,0 KB); `ContactPage` 5,4 KB y el resto de rutas ≤ 1,3 KB | Medición del artefacto (`dist/assets/*.js` gzip) en cada release; comparación contra ADR-015 y `01-stack.md` §10.1.1 |
 | CSS total ≤ 20 KB gzip | Gate de CI |
-| Fuentes ≤ 60 KB, un archivo | Reporte de build |
+| Fuentes ≤ 60 KB, un archivo (medido: 47 KB) | Reporte de build |
 | Sin librerías de UI, animación o iconos | `package.json` (solo las dependencias de `01-stack.md` §3) |
-| `zod` solo en el chunk de `/contacto/`; `markdown-it` solo en prosa | Code-splitting por ruta |
+| Sin `zod` ni `markdown-it` en el navegador: constantes compartidas en `shared/contact-constants.ts` y prosa como texto plano | Code-splitting por ruta + revisión de imports |
 | Sin `moment`, `lodash`, `framer-motion`, `swiper`, `heroicons` | Revisión de dependencias |
 | Imagen LCP ≤ 120 KB en el ancho usado | Reporte de build |
 
@@ -423,3 +430,22 @@ Si una regla de este documento choca con una necesidad real de implementación, 
 | H7 | `Figure` con `srcset` final, OG, favicon, `theme-color` | Las 9 rutas con metadatos y sin `[PENDIENTE]` |
 
 Cada puerta se verifica en 320 y 1440 px y en ambos temas antes de pasar al siguiente hito.
+
+---
+
+## 16. Sincronización con la implementación (2026-12-13)
+
+Esta sección registra el comportamiento **verificado** del artefacto final cuando una lectura ingenua de los documentos anteriores pudiera describir otro estado. No introduce requisitos nuevos: fija la interpretación correcta de §8, §7 y §11.
+
+| Tema | Comportamiento final (verificable) | Dónde se comprueba |
+|---|---|---|
+| Presupuesto de JS | **110 KB gzip por ruta** (ADR-015). Inicio medido: **105,5 KB** = `vendor-react` 95,5 KB + `app` 10,0 KB; `ContactPage` 5,4 KB; resto ≤ 1,3 KB. Margen: 4,5 KB | `dist/assets/*.js` gzip + `docs/architecture/01-stack.md` §10.1.1 |
+| Alertas del formulario | **Una sola** región `role="alert"` simultánea. El resumen de campos tiene prioridad; la alerta global solo aparece si no hay errores de campo. El resumen se anuncia una vez | DOM tras `422`/`429`/`5xx`: `alertCount === 1` |
+| Honeypot | Contenedor **fuera de pantalla** (posición absoluta, 1×1, `overflow:hidden`), `aria-hidden="true"`, campo `tabindex="-1"`. **No** se usa `display:none` ni `visibility:hidden` | `getComputedStyle(contenedor).display !== 'none'`; `Tab` nunca lo enfoca |
+| Éxito | Se sustituye **solo el formulario**; la cabecera de la página y el `<h1>` permanecen. Bloque `role="status"` con `<h2>` que recibe el foco (`tabindex="-1"`) | DOM tras `200`: un solo `<h1>` y `document.activeElement` en el `<h2>` |
+| Cambio de tema | **Instantáneo**, sin transición de color global: `html.theme-switching` anula transiciones durante el repintado y se retira dos frames después. No mueve el foco ni recarga | `transitionDuration` efectivo durante el cambio; captura del primer frame |
+| Cambio de ruta (cliente) | El foco pasa a `main#contenido` (`tabindex="-1"`) y un `role="status"` del layout anuncia "Página cargada: {h1}". No cambia el scroll sin motivo | Navegación interna con teclado + lector; `activeElement === MAIN#contenido` |
+| CSP y CSS crítico | `beasties` **desactivado**: no hay `<style>` inline. Los **3 scripts inline** del SSG llevan su hash SHA-256 inyectado por `postbuild`; `theme-init.js` es externo y no aporta hash. Nunca `unsafe-inline` | `dist/.htaccess` (`script-src`) y `verify:build` |
+| Fuente | Un único `inter-latin.woff2` variable (subset latin), **47 KB**, `font-display: swap` | `public/fonts/` + reporte de build |
+
+Si el artefacto deja de cumplir una fila, es una regresión de implementación: se corrige en código o se documenta un ADR; no se cambia esta tabla para justificarla.
