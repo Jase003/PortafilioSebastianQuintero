@@ -9,14 +9,14 @@ describe('ThemeToggle', () => {
     const user = userEvent.setup()
 
     render(<ThemeToggle />)
-    const button = screen.getByRole('button', { name: /cambiar a tema oscuro/i })
+    const button = screen.getByRole('button', { name: 'Tema oscuro' })
     expect(button).toHaveAttribute('aria-pressed', 'false')
 
     await user.click(button)
 
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
     expect(window.localStorage.getItem('theme')).toBe('dark')
-    expect(screen.getByRole('button', { name: /cambiar a tema claro/i })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Tema oscuro' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )

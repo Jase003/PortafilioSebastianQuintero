@@ -3,13 +3,12 @@ import { applyTheme, getThemeServerSnapshot, getThemeSnapshot, subscribeTheme } 
 
 export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getThemeServerSnapshot)
-  const target = theme === 'dark' ? 'claro' : 'oscuro'
 
   return (
     <button
       type="button"
       onClick={() => applyTheme(theme === 'dark' ? 'light' : 'dark')}
-      aria-label={`Cambiar a tema ${target}`}
+      aria-label="Tema oscuro"
       aria-pressed={theme === 'dark'}
       className="inline-flex h-11 w-11 items-center justify-center rounded-[2px] border border-line-strong text-ink transition-colors hover:border-ink"
     >

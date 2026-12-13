@@ -76,6 +76,7 @@ export default function ContactPage() {
   const [serverCode, setServerCode] = useState<string>('')
   const [retrySeconds, setRetrySeconds] = useState(0)
   const [attempts, setAttempts] = useState(0)
+  const [duplicateNotice, setDuplicateNotice] = useState(false)
 
   const nameRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
@@ -186,6 +187,7 @@ export default function ContactPage() {
 
     if (result.ok) {
       idempotencyKey.current = null
+      setDuplicateNotice(result.duplicate)
       setStatus('success')
       return
     }
@@ -219,6 +221,7 @@ export default function ContactPage() {
   const blocked = isSubmitting || retrySeconds > 0
   const hasServerError = status === 'error' && serverCode !== '' && summaryErrors.length === 0
   const isRateLimited = retrySeconds > 0
+  const firstName = draft.name.trim().split(/\s+/)[0] ?? ''
 
   return (
     <>
@@ -246,7 +249,9 @@ export default function ContactPage() {
                 Mensaje enviado
               </h2>
               <p className="mt-3 text-base leading-relaxed text-ink-muted">
-                Gracias por escribir. Revisaré tu mensaje y responderé al correo que indicaste.
+                {duplicateNotice
+                  ? 'Tu mensaje ya se había recibido; no lo enviamos de nuevo. Responderé al correo que indicaste.'
+                  : `Gracias${firstName ? `, ${firstName}` : ''}. Revisaré tu mensaje y responderé al correo que indicaste.`}
               </p>
               <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
                 <Link to="/">Volver al inicio</Link>
