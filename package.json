@@ -22,6 +22,8 @@
     "verify:build": "tsx scripts/verify-build.ts",
     "ci": "npm run typecheck && npm run lint && npm run content:check && npm run test && npm run build && npm run sitemap && npm run verify:build",
     "migrate": "tsx scripts/migrate.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:status": "tsx scripts/migrate.ts --status",
     "serve:dist": "tsx scripts/serve-dist.ts",
     "smoke": "tsx scripts/smoke.ts"
   },
