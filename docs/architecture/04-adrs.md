@@ -476,6 +476,11 @@ Se conservan `ui/Container.tsx` (composición interna de `Section`), `ui/Project
 | RT-18 | Presupuesto: un import de contenido acaba en el chunk de una sección, o el inicio deja de ser eager | Media | Medio | Regla de ESLint en CI; `routes.tsx` mantiene el import eager del inicio y ningún `lazy()` nuevo; medición por ruta al cerrar el hito |
 | RT-19 | Deriva documental de nombres (requisito 07 usa `HeroSection`/`ProjectsFilterBar`/`CvLink`/`FieldError`; diseño 08 usa `Hero`/`ProjectFilters` y absorbe `CvLink`/`FieldError`) | Alta | Bajo | Tabla de sinónimos en este ADR: **un solo archivo por corte**, con el nombre del requisito y las props de `08` §5.2; `CvLink` = `ButtonLink variant="quiet-underline"`, `FieldError` = `Field.error`. `diseno` y `producto` alinean sus inventarios en la siguiente revisión, sin cambio de código |
 
+**Enmienda 2026-12-13 (lead) — excepción de `ContactPage` y nombres de archivo:**
+
+- `src/pages/contact/ContactPage.tsx` se mantiene como **contenedor con formulario embebido**. Motivo: concentra una máquina de estados de 5 estados, 4 efectos, 10 refs y validación con foco; extraerlo a un presentacional exigiría 20–30 props/refs y aumentaría el riesgo de regresión funcional sin beneficio para el visitante. Queda registrado como deuda y no como patrón aplicado. Cualquier extracción futura debe pasar por una enmienda de este ADR y mantener intactos los AC de US-07.
+- El archivo `src/pages/<ruta>/<Page>.tsx` **es el contenedor**. No se renombra a `*PageContainer.tsx` porque el manifiesto de rutas SSG y las pruebas ya lo referencian; los nombres de ADR-016 son indicativos y el límite verificable es la importación, no el sufijo.
+
 **Presupuesto y criterio de "listo"** (no-regresión; los presupuestos globales de ADR-014/ADR-015 no cambian):
 
 1. `npm run ci` en verde, incluida la nueva regla de límites en `npm run lint`.
