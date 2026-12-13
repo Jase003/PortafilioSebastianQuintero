@@ -154,8 +154,18 @@ export function splitStatements(sql: string): string[] {
   }
 
   const tail = current.trim()
-  if (tail.length > 0) statements.push(tail)
+  if (tail.length > 0 && hasSql(tail)) statements.push(tail)
   return statements
+}
+
+/** True when a chunk contains only whitespace and/or SQL comments. */
+function hasSql(chunk: string): boolean {
+  return (
+    chunk
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/--[^\n]*/g, ' ')
+      .trim().length > 0
+  )
 }
 
 const MIGRATION_FILE = /^(\d{4}_[a-z0-9_]+)\.sql$/
