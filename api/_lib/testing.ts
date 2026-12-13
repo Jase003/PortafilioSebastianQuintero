@@ -7,7 +7,7 @@
  */
 import type { ApiConfig } from './config'
 import type { QueryParams, SqlClient } from './db'
-import { DatabaseUnavailableError } from './db'
+import { DatabaseUnavailableError, DEFAULT_DB_TIMEOUT_MS } from './db'
 import type { EmailMessage, EmailSender, EmailSendResult } from './email'
 import type { LogEntry, Logger } from './log'
 
@@ -44,6 +44,12 @@ export type MemoryDb = SqlClient & {
   statements: string[]
   setFailure(mode: FailureMode): void
   advanceTo(epochMs: number): void
+  /**
+   * Simulates a slow database. Each query waits `latencyMs`; when the caller's
+   * timeout is shorter, it rejects with `db_timeout` after that timeout, which
+   * is how the deadline tests prove the request stays inside its budget.
+   */
+  setLatency(latencyMs: number): void
 }
 
 export type MemoryDbOptions = {
@@ -51,6 +57,12 @@ export type MemoryDbOptions = {
 }
 
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+}
 
 function classify(text: string): FailureMode {
   if (text.startsWith('insert into contact_throttle')) return 'throttle'
@@ -68,6 +80,7 @@ export function createMemoryDb(options: MemoryDbOptions = {}): MemoryDb {
   const statements: string[] = []
   let clock = options.now ?? (() => Date.now())
   let failure: FailureMode = 'none'
+  let latencyMs = 0
 
   const iso = (epochMs: number): string => new Date(epochMs).toISOString()
 
@@ -129,7 +142,17 @@ export function createMemoryDb(options: MemoryDbOptions = {}): MemoryDb {
   const query = async <T = Record<string, unknown>>(
     sql: string,
     params: QueryParams = [],
+    timeoutMs?: number,
   ): Promise<T[]> => {
+    if (latencyMs > 0) {
+      const allowed = Math.max(1, Math.floor(timeoutMs ?? DEFAULT_DB_TIMEOUT_MS))
+      if (allowed <= latencyMs) {
+        await delay(allowed)
+        throw new DatabaseUnavailableError('db_timeout')
+      }
+      await delay(latencyMs)
+    }
+
     const text = sql.trim().replace(/\s+/g, ' ').toLowerCase()
     statements.push(text)
 
@@ -219,6 +242,9 @@ export function createMemoryDb(options: MemoryDbOptions = {}): MemoryDb {
     advanceTo(epochMs: number) {
       clock = () => epochMs
     },
+    setLatency(nextLatencyMs) {
+      latencyMs = Math.max(0, Math.floor(nextLatencyMs))
+    },
   }
 }
 
@@ -271,6 +297,7 @@ export function createTestConfig(overrides: TestConfigOverrides = {}): ApiConfig
     ipHashPepper: 'test-pepper',
     cronSecret: 'test-cron-secret',
     appVersion: '0.0.0-test',
+    policyVersion: null,
     ...overrides,
     email: {
       driver: 'resend',

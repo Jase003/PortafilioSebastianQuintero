@@ -7,6 +7,7 @@ import {
   createFallbackContext,
   createRequestContext,
   errorResponse,
+  extractClientIp,
   headOf,
   HttpError,
   isOriginAllowed,
@@ -71,6 +72,75 @@ describe('origin policy', () => {
   it('omits CORS headers when the origin is rejected', () => {
     const response = jsonError(context('https://evil.example'), 403, 'forbidden_origin')
     expect(response.headers.get('access-control-allow-origin')).toBeNull()
+  })
+})
+
+describe('client ip resolution', () => {
+  function headers(entries: Record<string, string>): Headers {
+    return new Headers(entries)
+  }
+
+  it('prefers a valid x-real-ip over x-forwarded-for', () => {
+    expect(
+      extractClientIp(
+        headers({
+          'x-real-ip': '198.51.100.7',
+          'x-forwarded-for': '203.0.113.9, 10.0.0.1',
+        }),
+      ),
+    ).toBe('198.51.100.7')
+  })
+
+  it('falls back to the first valid x-forwarded-for entry', () => {
+    expect(extractClientIp(headers({ 'x-forwarded-for': '203.0.113.9, 10.0.0.1' }))).toBe(
+      '203.0.113.9',
+    )
+    expect(extractClientIp(headers({ 'x-forwarded-for': 'garbage, 203.0.113.9' }))).toBe(
+      '203.0.113.9',
+    )
+  })
+
+  it('skips malformed values instead of using them as bucket keys', () => {
+    expect(
+      extractClientIp(
+        headers({
+          'x-real-ip': 'not-an-ip',
+          'x-forwarded-for': '203.0.113.9:443, 198.51.100.4',
+        }),
+      ),
+    ).toBe('198.51.100.4')
+  })
+
+  it('accepts IPv6 addresses', () => {
+    expect(extractClientIp(headers({ 'x-real-ip': '2001:db8::1' }))).toBe('2001:db8::1')
+    expect(extractClientIp(headers({ 'x-forwarded-for': '2001:db8::2, 10.0.0.1' }))).toBe(
+      '2001:db8::2',
+    )
+  })
+
+  it('uses the provider headers only when the generic ones are unusable', () => {
+    expect(
+      extractClientIp(
+        headers({
+          'x-forwarded-for': 'garbage',
+          'x-vercel-forwarded-for': '198.51.100.4',
+          'cf-connecting-ip': '198.51.100.5',
+        }),
+      ),
+    ).toBe('198.51.100.4')
+  })
+
+  it('returns "unknown" when no header carries a valid address', () => {
+    expect(extractClientIp(new Headers())).toBe('unknown')
+    expect(
+      extractClientIp(
+        headers({
+          'x-real-ip': '<script>',
+          'x-forwarded-for': '  ,  ',
+          'cf-connecting-ip': 'localhost',
+        }),
+      ),
+    ).toBe('unknown')
   })
 })
 

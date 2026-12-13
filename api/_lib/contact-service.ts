@@ -9,6 +9,7 @@
 import type { ContactRequest } from '../../shared/contact-contract'
 import type { EmailConfig } from './config'
 import type { SqlClient } from './db'
+import { DEFAULT_DB_TIMEOUT_MS } from './db'
 import type { EmailMessage, EmailSender } from './email'
 
 export const PURGE_RETENTION_INTERVAL = '12 months'
@@ -125,8 +126,9 @@ export function toIsoString(value: string | Date | null | undefined): string {
 export async function findContactByKey(
   db: SqlClient,
   idempotencyKey: string,
+  timeoutMs?: number,
 ): Promise<PersistedContact | null> {
-  const rows = await db.query<MessageRow>(SELECT_BY_KEY_SQL, [idempotencyKey])
+  const rows = await db.query<MessageRow>(SELECT_BY_KEY_SQL, [idempotencyKey], timeoutMs)
   const row = rows[0]
   if (!row) return null
   return { id: row.id, receivedAt: toIsoString(row.created_at), duplicate: true }
@@ -139,6 +141,7 @@ export async function findContactByKey(
 export async function persistContact(
   db: SqlClient,
   input: PersistContactInput,
+  timeoutMs?: number,
 ): Promise<PersistedContact> {
   const { request, idempotencyKey } = input
   // `serviceId` only applies to freelance requests; otherwise it is ignored.
@@ -154,19 +157,23 @@ export async function persistContact(
   ]
 
   if (idempotencyKey === null) {
-    const rows = await db.query<MessageRow>(INSERT_WITHOUT_KEY_SQL, baseParams)
+    const rows = await db.query<MessageRow>(INSERT_WITHOUT_KEY_SQL, baseParams, timeoutMs)
     const row = rows[0]
     if (!row) throw new PersistConflictError()
     return { id: row.id, receivedAt: toIsoString(row.created_at), duplicate: false }
   }
 
-  const inserted = await db.query<MessageRow>(INSERT_WITH_KEY_SQL, [...baseParams, idempotencyKey])
+  const inserted = await db.query<MessageRow>(
+    INSERT_WITH_KEY_SQL,
+    [...baseParams, idempotencyKey],
+    timeoutMs,
+  )
   const insertedRow = inserted[0]
   if (insertedRow) {
     return { id: insertedRow.id, receivedAt: toIsoString(insertedRow.created_at), duplicate: false }
   }
 
-  const existing = await db.query<MessageRow>(SELECT_BY_KEY_SQL, [idempotencyKey])
+  const existing = await db.query<MessageRow>(SELECT_BY_KEY_SQL, [idempotencyKey], timeoutMs)
   const existingRow = existing[0]
   if (!existingRow) throw new PersistConflictError()
   return {
@@ -237,6 +244,19 @@ export type NotificationOutcome = {
   updateFailed: boolean
 }
 
+export type NotificationOptions = {
+  /** Timeout for the email delivery call. */
+  timeoutMs?: number
+  /** Remaining request budget; caps the bookkeeping query after delivery. */
+  remainingMs?: () => number
+}
+
+/** Caps a query timeout to the time left, never below 1 ms. */
+function capTimeout(limitMs: number, remainingMs: number | undefined): number {
+  if (remainingMs === undefined) return limitMs
+  return Math.max(1, Math.floor(Math.min(limitMs, remainingMs)))
+}
+
 /**
  * Sends the notification and records the attempt. A failure keeps the message
  * stored with `notified_at = NULL` so the cron can retry it.
@@ -245,7 +265,7 @@ export async function notifyPersistedContact(
   db: SqlClient,
   email: EmailSender,
   context: NotificationContext,
-  options: { timeoutMs?: number } = {},
+  options: NotificationOptions = {},
 ): Promise<NotificationOutcome> {
   if (options.timeoutMs !== undefined && options.timeoutMs <= 0) {
     return { status: 'skipped', updateFailed: false }
@@ -254,9 +274,11 @@ export async function notifyPersistedContact(
   const message = buildNotification(context)
   const result = await email.send(message, options.timeoutMs)
 
+  const dbTimeoutMs = (): number => capTimeout(DEFAULT_DB_TIMEOUT_MS, options.remainingMs?.())
+
   if (result.ok) {
     try {
-      await db.query(MARK_NOTIFIED_SQL, [context.submissionId])
+      await db.query(MARK_NOTIFIED_SQL, [context.submissionId], dbTimeoutMs())
       return { status: 'notified', updateFailed: false }
     } catch {
       return { status: 'notified', updateFailed: true }
@@ -264,7 +286,11 @@ export async function notifyPersistedContact(
   }
 
   try {
-    await db.query(MARK_NOTIFICATION_FAILED_SQL, [context.submissionId, result.errorCode])
+    await db.query(
+      MARK_NOTIFICATION_FAILED_SQL,
+      [context.submissionId, result.errorCode],
+      dbTimeoutMs(),
+    )
     return { status: 'failed', errorCode: result.errorCode, updateFailed: false }
   } catch {
     return { status: 'failed', errorCode: result.errorCode, updateFailed: true }
@@ -277,9 +303,16 @@ export type PurgeResult = {
 }
 
 /** Physical deletion per retention policy (12 months, 30 days, expired buckets). */
-export async function purgeExpiredData(db: SqlClient): Promise<PurgeResult> {
-  const messages = await db.query(PURGE_MESSAGES_SQL)
-  const throttle = await db.query(PURGE_THROTTLE_SQL)
+export async function purgeExpiredData(
+  db: SqlClient,
+  options: { deadline?: number; timeoutMs?: number } = {},
+): Promise<PurgeResult> {
+  const limitMs = options.timeoutMs ?? DEFAULT_DB_TIMEOUT_MS
+  const remaining = (): number | undefined =>
+    options.deadline === undefined ? undefined : options.deadline - Date.now()
+
+  const messages = await db.query(PURGE_MESSAGES_SQL, [], capTimeout(limitMs, remaining()))
+  const throttle = await db.query(PURGE_THROTTLE_SQL, [], capTimeout(limitMs, remaining()))
   return { purgedMessages: messages.length, purgedThrottle: throttle.length }
 }
 
@@ -308,11 +341,24 @@ export async function retryPendingNotifications(
   db: SqlClient,
   email: EmailSender,
   emailConfig: EmailConfig,
-  options: { limit?: number; timeoutMs?: number; deadline?: number } = {},
+  options: { limit?: number; timeoutMs?: number; deadline?: number; dbTimeoutMs?: number } = {},
 ): Promise<RetryResult> {
-  const rows = await db.query<PendingNotificationRow>(PENDING_NOTIFICATIONS_SQL, [
-    options.limit ?? RETRY_BATCH_LIMIT,
-  ])
+  const limitMs = options.dbTimeoutMs ?? DEFAULT_DB_TIMEOUT_MS
+  const remaining = (): number | undefined =>
+    options.deadline === undefined ? undefined : options.deadline - Date.now()
+
+  // No time left before the batch: rows stay pending for the next run, which
+  // keeps the cron answer a partial success instead of a misleading 503.
+  const initialRemaining = remaining()
+  if (initialRemaining !== undefined && initialRemaining <= 0) {
+    return { notificationsRetried: 0, notificationsFailed: 0 }
+  }
+
+  const rows = await db.query<PendingNotificationRow>(
+    PENDING_NOTIFICATIONS_SQL,
+    [options.limit ?? RETRY_BATCH_LIMIT],
+    capTimeout(limitMs, initialRemaining),
+  )
 
   let notificationsRetried = 0
   let notificationsFailed = 0
@@ -320,10 +366,10 @@ export async function retryPendingNotifications(
   for (const row of rows) {
     // Keep the whole function inside its budget: unattempted rows stay pending
     // for the next run instead of being counted as failures.
-    const remaining = options.deadline === undefined ? undefined : options.deadline - Date.now()
-    if (remaining !== undefined && remaining <= 0) break
+    const left = remaining()
+    if (left !== undefined && left <= 0) break
     const timeoutMs =
-      remaining === undefined ? options.timeoutMs : Math.min(options.timeoutMs ?? 5000, remaining)
+      left === undefined ? options.timeoutMs : Math.min(options.timeoutMs ?? 5000, left)
 
     const receivedAt = toIsoString(row.created_at)
     const outcome = await notifyPersistedContact(
@@ -342,7 +388,7 @@ export async function retryPendingNotifications(
         },
         emailConfig,
       },
-      { timeoutMs },
+      { timeoutMs, remainingMs: () => remaining() ?? Number.POSITIVE_INFINITY },
     )
 
     if (outcome.status === 'notified') notificationsRetried += 1

@@ -51,15 +51,15 @@ export function isEmailConfigured(config: ApiConfig): boolean {
   return Boolean(apiKey && from && to)
 }
 
-function formatFrom(message: EmailMessage): string {
-  return message.fromName ? `${message.fromName} <${message.from}>` : message.from
-}
-
 function mapStatus(status: number): EmailErrorCode {
   if (status === 401 || status === 403) return 'email_auth'
   if (status === 429) return 'email_rate_limited'
   if (status === 400 || status === 422) return 'email_rejected'
   return 'email_provider_error'
+}
+
+function formatFrom(message: EmailMessage): string {
+  return message.fromName ? `${message.fromName} <${message.from}>` : message.from
 }
 
 export function createEmailSender(
@@ -78,8 +78,11 @@ export function createEmailSender(
         return { ok: true }
       }
 
-      const apiKey = config.email.apiKey
-      if (!apiKey) return { ok: false, errorCode: 'email_not_configured' }
+      const { apiKey, from, to } = config.email
+      // Degraded start (EMAIL_DRIVER=resend without key/sender/recipient): the
+      // message is already stored, so failing here must be controlled and
+      // explicit. Never claim a delivery the provider cannot make.
+      if (!apiKey || !from || !to) return { ok: false, errorCode: 'email_not_configured' }
 
       const controller = new AbortController()
       const timeout = Math.max(1, timeoutMs ?? defaultTimeoutMs)

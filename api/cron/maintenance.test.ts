@@ -217,6 +217,21 @@ describe('notification retries', () => {
   })
 })
 
+describe('request budget', () => {
+  it('answers 503 inside the budget when the database is slow', async () => {
+    const harness = buildHarness({ budgetMs: 60 })
+    harness.db.setLatency(1000)
+
+    const startedAt = Date.now()
+    const response = await harness.handler(request('GET', `Bearer ${SECRET}`))
+    const elapsed = Date.now() - startedAt
+
+    expect(response.status).toBe(503)
+    expect(response.headers.get('retry-after')).toBe('60')
+    expect(elapsed).toBeLessThan(800)
+  })
+})
+
 describe('failures', () => {
   it('answers 503 when the database is down', async () => {
     const harness = buildHarness()

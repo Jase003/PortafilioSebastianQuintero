@@ -4,7 +4,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   emailBucketKey,
+  enforceHealthThrottle,
   enforceThrottle,
+  HEALTH_THROTTLE_LIMITS,
+  healthBucketKey,
   hitBucket,
   ipBucketKey,
   THROTTLE_LIMITS,
@@ -162,5 +165,50 @@ describe('enforceThrottle', () => {
       ip: { windowSeconds: 600, maxHits: 5 },
       email: { windowSeconds: 3600, maxHits: 3 },
     })
+  })
+})
+
+describe('health bucket', () => {
+  it('uses its own namespace and never exposes the address', () => {
+    const key = healthBucketKey('190.0.0.1', PEPPER)
+    expect(key).toMatch(/^health:ip:[0-9a-f]{32}$/)
+    expect(key).not.toContain('190.0.0.1')
+    expect(key).not.toBe(ipBucketKey('190.0.0.1', PEPPER))
+  })
+
+  it('uses a relaxed limit so external monitors are never cut', () => {
+    expect(HEALTH_THROTTLE_LIMITS).toEqual({ windowSeconds: 60, maxHits: 60 })
+  })
+
+  it('allows 60 checks per minute and rejects the next one', async () => {
+    const clock = createClock(0)
+    const db = createMemoryDb({ now: clock.now })
+    const subject = { ip: '190.0.0.1', pepper: PEPPER }
+
+    for (let index = 0; index < 60; index += 1) {
+      expect(await enforceHealthThrottle(db, subject)).toEqual({ allowed: true })
+    }
+
+    const rejected = await enforceHealthThrottle(db, subject)
+    expect(rejected.allowed).toBe(false)
+    if (!rejected.allowed) {
+      expect(rejected.retryAfterSeconds).toBeGreaterThanOrEqual(1)
+      expect(rejected.retryAfterSeconds).toBeLessThanOrEqual(60)
+    }
+
+    clock.advance(61_000)
+    expect(await enforceHealthThrottle(db, subject)).toEqual({ allowed: true })
+  })
+
+  it('does not consume the form quota', async () => {
+    const clock = createClock(0)
+    const db = createMemoryDb({ now: clock.now })
+    for (let index = 0; index < 60; index += 1) {
+      await enforceHealthThrottle(db, { ip: '190.0.0.1', pepper: PEPPER })
+    }
+    expect(db.buckets.has(ipBucketKey('190.0.0.1', PEPPER))).toBe(false)
+    expect(
+      await enforceThrottle(db, { ip: '190.0.0.1', email: 'maria@example.com', pepper: PEPPER }),
+    ).toEqual({ allowed: true })
   })
 })

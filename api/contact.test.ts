@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ApiFailure, ContactSuccess } from '../shared/api-types'
 import { API_ERROR_CODES, ApiFailureSchema, ContactSuccessSchema } from '../shared/contact-contract'
+import type { ContactDeps } from './contact'
 import { createContactHandler } from './contact'
 import {
   createClock,
@@ -17,6 +18,7 @@ import {
   createTestLogger,
 } from './_lib/testing'
 import type { MemoryDb, TestLogger } from './_lib/testing'
+import { createEmailSender } from './_lib/email'
 
 const ORIGIN = 'https://portfolio.example'
 const URL_UNDER_TEST = 'https://api.portfolio.example/api/contact'
@@ -39,7 +41,7 @@ function omit(base: Record<string, unknown>, key: string): Record<string, unknow
   return copy
 }
 
-function buildHarness() {
+function buildHarness(overrides: Partial<ContactDeps> = {}) {
   const clock = createClock()
   const db = createMemoryDb({ now: clock.now })
   const email = createFakeEmailSender()
@@ -59,6 +61,7 @@ function buildHarness() {
       sequence += 1
       return `11111111-1111-4111-8111-${String(sequence).padStart(12, '0')}`
     },
+    ...overrides,
   })
   return { handler, db, email, log, clock }
 }
@@ -372,6 +375,135 @@ describe('consent', () => {
     const failure = await readJson<ApiFailure>(response)
     expect(failure.error.code).toBe('validation_error')
     expect(failure.error.fields?.map((issue) => issue.field).sort()).toEqual(['consent', 'email'])
+  })
+})
+
+describe('policy version authority (POLICY_VERSION)', () => {
+  it('rejects a submission that does not match the configured version', async () => {
+    const harness = buildHarness({
+      config: createTestConfig({ policyVersion: '2026-12-13' }),
+    })
+    const response = await harness.handler(postJson({ ...VALID, policyVersion: '2026-12-01' }))
+    expect(response.status).toBe(422)
+    const failure = await readJson<ApiFailure>(response)
+    expect(failure.error.code).toBe('validation_error')
+    expect(failure.error.fields?.[0]).toMatchObject({
+      field: 'policyVersion',
+      code: 'invalid_value',
+    })
+    expect(harness.db.messages.size).toBe(0)
+    expect(harness.email.sent).toHaveLength(0)
+    expect(harness.log.entries.some((entry) => entry.outcome === 'policy_version')).toBe(true)
+  })
+
+  it('accepts a submission that matches the configured version', async () => {
+    const harness = buildHarness({
+      config: createTestConfig({ policyVersion: '2026-12-01' }),
+    })
+    await expectSuccess(await harness.handler(postJson(VALID)))
+    expect(messageFor(harness.db).consent_version).toBe(VALID.policyVersion)
+  })
+
+  it('keeps format-only validation when POLICY_VERSION is not configured', async () => {
+    const harness = buildHarness({ config: createTestConfig({ policyVersion: null }) })
+    await expectSuccess(await harness.handler(postJson(VALID)))
+    expect(harness.db.messages.size).toBe(1)
+  })
+
+  it('applies the comparison to the no-JS branch too', async () => {
+    const harness = buildHarness({
+      config: createTestConfig({ policyVersion: '2026-12-13' }),
+    })
+    const response = await harness.handler(
+      postForm({
+        name: VALID.name,
+        email: VALID.email,
+        reason: VALID.reason,
+        message: VALID.message,
+        consent: 'on',
+        policyVersion: '2026-12-01',
+      }),
+    )
+    expect(response.status).toBe(422)
+    expect(harness.db.messages.size).toBe(0)
+  })
+})
+
+describe('request budget', () => {
+  it('answers 503 inside the budget when the idempotency lookup is slow', async () => {
+    const harness = buildHarness({ budgetMs: 60 })
+    harness.db.setLatency(1000)
+
+    const startedAt = Date.now()
+    const response = await harness.handler(
+      postJson(VALID, { headers: { 'idempotency-key': 'slow-lookup-key' } }),
+    )
+    const elapsed = Date.now() - startedAt
+
+    expect(response.status).toBe(503)
+    expect(response.headers.get('retry-after')).toBe('60')
+    expect(elapsed).toBeLessThan(800)
+    const failure = await readJson<ApiFailure>(response)
+    expect(failure.error.code).toBe('service_unavailable')
+    expect(harness.db.messages.size).toBe(0)
+  })
+
+  it('does not start persistence after the budget is spent', async () => {
+    const harness = buildHarness({ budgetMs: 60 })
+    harness.db.setLatency(1000)
+
+    const startedAt = Date.now()
+    const response = await harness.handler(postJson(VALID))
+    const elapsed = Date.now() - startedAt
+
+    expect(response.status).toBe(503)
+    expect(elapsed).toBeLessThan(800)
+    expect(harness.db.messages.size).toBe(0)
+    expect(harness.email.sent).toHaveLength(0)
+    const events = harness.log.entries.map((entry) => entry.event)
+    expect(
+      events.includes('request.deadline_exceeded') ||
+        events.includes('contact.persist_failed') ||
+        events.includes('throttle.error'),
+    ).toBe(true)
+  })
+
+  it('reports a spent budget as 503 service_unavailable', async () => {
+    const harness = buildHarness({ budgetMs: 0 })
+    const response = await harness.handler(postJson(VALID))
+    expect(response.status).toBe(503)
+    const failure = await readJson<ApiFailure>(response)
+    expect(failure.error.code).toBe('service_unavailable')
+    expect(harness.log.entries.some((entry) => entry.event === 'request.deadline_exceeded')).toBe(
+      true,
+    )
+    expect(harness.db.messages.size).toBe(0)
+  })
+})
+
+describe('degraded email configuration', () => {
+  it('keeps the message and records the failure without faking success', async () => {
+    const config = createTestConfig({ email: { driver: 'resend', apiKey: null } })
+    const log = createTestLogger()
+    let providerCalled = false
+    const email = createEmailSender(config, log, {
+      fetchImpl: async () => {
+        providerCalled = true
+        return new Response('{}', { status: 200 })
+      },
+    })
+    const harness = buildHarness({ config, email, log })
+
+    const response = await harness.handler(postJson(VALID))
+    const body = await expectSuccess(response)
+
+    const row = messageFor(harness.db)
+    expect(row.id).toBe(body.data.submissionId)
+    expect(row.notified_at).toBeNull()
+    expect(row.notification_attempts).toBe(1)
+    expect(row.notification_error_code).toBe('email_not_configured')
+    expect(providerCalled).toBe(false)
+    expect(log.entries.some((entry) => entry.event === 'notification.failed')).toBe(true)
   })
 })
 

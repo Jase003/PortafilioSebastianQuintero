@@ -122,6 +122,21 @@ describe('createEmailSender (resend)', () => {
     expect(called).toBe(false)
   })
 
+  it('refuses to call the provider when the sender or the recipient is missing', async () => {
+    for (const overrides of [{ from: null }, { to: null }]) {
+      let called = false
+      const sender = createEmailSender(config(overrides), createTestLogger(), {
+        fetchImpl: async () => {
+          called = true
+          return jsonResponse(200)
+        },
+      })
+      // A degraded start must fail explicitly instead of faking a delivery.
+      expect(await sender.send(MESSAGE)).toEqual({ ok: false, errorCode: 'email_not_configured' })
+      expect(called).toBe(false)
+    }
+  })
+
   it('never logs personal data or the provider body', async () => {
     const log = createTestLogger()
     const sender = createEmailSender(config(), log, {

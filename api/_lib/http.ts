@@ -5,6 +5,7 @@
  * Web-standard `Request`/`Response` only: no framework, no cookies, no session.
  */
 import { randomUUID } from 'node:crypto'
+import { isIP } from 'node:net'
 import type { ApiErrorCode } from '../../shared/contact-contract'
 import { CONTACT_LIMITS, ERROR_MESSAGES, fieldErrorMessage } from '../../shared/contact-contract'
 import type { ApiFailure, ApiSuccess, FieldIssue } from '../../shared/api-types'
@@ -53,16 +54,32 @@ export function isOriginAllowed(
   return allowedOrigins.includes(normalized)
 }
 
-export function extractClientIp(headers: Headers): string {
-  const forwarded = headers.get('x-forwarded-for')
-  if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim()
-    if (first) return first
+/** Returns the first syntactically valid IP of a comma-separated header value. */
+function firstValidIp(raw: string | null): string | null {
+  if (!raw) return null
+  for (const entry of raw.split(',')) {
+    const candidate = entry.trim()
+    if (candidate.length > 0 && isIP(candidate) !== 0) return candidate
   }
-  const candidates = ['x-real-ip', 'x-vercel-forwarded-for', 'cf-connecting-ip']
+  return null
+}
+
+/**
+ * Resolves the client address used for rate-limit buckets.
+ *
+ * Precedence (documented in `api/README.md`): an edge-provided single address
+ * wins over proxy chains, so `X-Real-IP` is trusted first; then the **first
+ * valid** entry of `X-Forwarded-For` (the original client, not an interior
+ * hop); then the provider-specific single-address headers. Every candidate is
+ * validated with `net.isIP`, so a malformed or spoofed value is skipped instead
+ * of becoming the bucket key. `unknown` means every unidentifiable client
+ * shares one bucket.
+ */
+export function extractClientIp(headers: Headers): string {
+  const candidates = ['x-real-ip', 'x-forwarded-for', 'x-vercel-forwarded-for', 'cf-connecting-ip']
   for (const name of candidates) {
-    const value = headers.get(name)?.trim()
-    if (value) return value
+    const resolved = firstValidIp(headers.get(name))
+    if (resolved) return resolved
   }
   return 'unknown'
 }

@@ -10,7 +10,9 @@ import type { ApiConfig } from '../_lib/config'
 import { loadConfig } from '../_lib/config'
 import { purgeExpiredData, retryPendingNotifications } from '../_lib/contact-service'
 import type { SqlClient } from '../_lib/db'
-import { createSqlClient, isDatabaseUnavailable } from '../_lib/db'
+import { createSqlClient, DEFAULT_DB_TIMEOUT_MS, isDatabaseUnavailable } from '../_lib/db'
+import type { Deadline } from '../_lib/deadline'
+import { createDeadline, isDeadlineExceeded } from '../_lib/deadline'
 import type { EmailSender } from '../_lib/email'
 import { createEmailSender, EMAIL_TIMEOUT_MS } from '../_lib/email'
 import type { RequestContext } from '../_lib/http'
@@ -34,6 +36,8 @@ export type MaintenanceDeps = {
   email: EmailSender
   log: Logger
   newRequestId: () => string
+  /** Total request budget; tests shrink it to exercise the deadline. */
+  budgetMs: number
 }
 
 export function createMaintenanceDeps(overrides: Partial<MaintenanceDeps> = {}): MaintenanceDeps {
@@ -45,6 +49,7 @@ export function createMaintenanceDeps(overrides: Partial<MaintenanceDeps> = {}):
     email: overrides.email ?? createEmailSender(config, log),
     log,
     newRequestId: overrides.newRequestId ?? (() => randomUUID()),
+    budgetMs: overrides.budgetMs ?? TOTAL_BUDGET_MS,
   }
 }
 
@@ -65,7 +70,7 @@ export function readBearerToken(headers: Headers): string | null {
 async function maintenanceResponse(
   context: RequestContext,
   deps: MaintenanceDeps,
-  startedAt: number,
+  deadline: Deadline,
   token: string | null,
 ): Promise<Response> {
   const expectedSecret = deps.config.cronSecret
@@ -88,10 +93,15 @@ async function maintenanceResponse(
   }
 
   try {
-    const purge = await purgeExpiredData(deps.db)
+    deadline.assertAlive()
+    const purge = await purgeExpiredData(deps.db, {
+      deadline: deadline.expiresAt,
+      timeoutMs: DEFAULT_DB_TIMEOUT_MS,
+    })
     const retries = await retryPendingNotifications(deps.db, deps.email, deps.config.email, {
-      deadline: startedAt + TOTAL_BUDGET_MS,
+      deadline: deadline.expiresAt,
       timeoutMs: EMAIL_TIMEOUT_MS,
+      dbTimeoutMs: DEFAULT_DB_TIMEOUT_MS,
     })
 
     const data: MaintenanceData = {
@@ -112,6 +122,15 @@ async function maintenanceResponse(
 
     return jsonSuccess(context, data)
   } catch (error) {
+    if (isDeadlineExceeded(error)) {
+      deps.log.warn('request.deadline_exceeded', {
+        requestId: context.requestId,
+        route: ROUTE,
+        status: 503,
+        errorCode: 'deadline_exceeded',
+      })
+      return errorResponse(context, 503, 'service_unavailable', { retryAfterSeconds: 60 })
+    }
     if (isDatabaseUnavailable(error)) {
       deps.log.error('cron.failed', {
         requestId: context.requestId,
@@ -129,6 +148,7 @@ export async function handleMaintenance(
   deps: MaintenanceDeps,
 ): Promise<Response> {
   const startedAt = Date.now()
+  const deadline = createDeadline(deps.budgetMs)
   const context = createRequestContext(request, {
     route: ROUTE,
     allowedOrigins: deps.config.allowedOrigins,
@@ -137,7 +157,7 @@ export async function handleMaintenance(
 
   const router = createMethodRouter({
     methods: {
-      GET: (req, ctx) => maintenanceResponse(ctx, deps, startedAt, readBearerToken(req.headers)),
+      GET: (req, ctx) => maintenanceResponse(ctx, deps, deadline, readBearerToken(req.headers)),
     },
   })
 
@@ -147,13 +167,24 @@ export async function handleMaintenance(
       ? errorResponse(context, 403, 'forbidden_origin')
       : await router.handle(request, context)
   } catch (error) {
-    deps.log.error('request.failed', {
-      requestId: context.requestId,
-      route: ROUTE,
-      method: context.method,
-      errorCode: errorCodeOf(error),
-    })
-    response = errorResponse(context, 500, 'internal_error')
+    if (isDeadlineExceeded(error)) {
+      deps.log.warn('request.deadline_exceeded', {
+        requestId: context.requestId,
+        route: ROUTE,
+        method: context.method,
+        status: 503,
+        errorCode: 'deadline_exceeded',
+      })
+      response = errorResponse(context, 503, 'service_unavailable', { retryAfterSeconds: 60 })
+    } else {
+      deps.log.error('request.failed', {
+        requestId: context.requestId,
+        route: ROUTE,
+        method: context.method,
+        errorCode: errorCodeOf(error),
+      })
+      response = errorResponse(context, 500, 'internal_error')
+    }
   }
 
   deps.log.info('request.completed', {

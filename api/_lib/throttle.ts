@@ -23,8 +23,13 @@ export const THROTTLE_LIMITS = {
 
 export type ThrottleBucket = keyof typeof THROTTLE_LIMITS
 
+/** Rate limit of `GET|HEAD /api/health`: generous so monitors are never cut. */
+export const HEALTH_THROTTLE_LIMITS = { windowSeconds: 60, maxHits: 60 } as const
+
 export type ThrottleDecision =
   { allowed: true } | { allowed: false; bucket: ThrottleBucket; retryAfterSeconds: number }
+
+export type LimitDecision = { allowed: true } | { allowed: false; retryAfterSeconds: number }
 
 const HASH_HEX_LENGTH = 32
 
@@ -32,6 +37,12 @@ const HASH_HEX_LENGTH = 32
 export function ipBucketKey(ip: string, pepper: string): string {
   const digest = createHmac('sha256', pepper).update(ip, 'utf8').digest('hex')
   return `ip:${digest.slice(0, HASH_HEX_LENGTH)}`
+}
+
+/** `health:ip:<hmac32>` — separate namespace so the form quota is untouched. */
+export function healthBucketKey(ip: string, pepper: string): string {
+  const digest = createHmac('sha256', pepper).update(`health:${ip}`, 'utf8').digest('hex')
+  return `health:ip:${digest.slice(0, HASH_HEX_LENGTH)}`
 }
 
 /** `email:<sha256(normalized email)[0:32]>`. */
@@ -91,8 +102,9 @@ export async function hitBucket(
   db: SqlClient,
   bucketKey: string,
   windowSeconds: number,
+  timeoutMs?: number,
 ): Promise<BucketHit> {
-  const rows = await db.query<UpsertRow>(UPSERT_SQL, [bucketKey, windowSeconds])
+  const rows = await db.query<UpsertRow>(UPSERT_SQL, [bucketKey, windowSeconds], timeoutMs)
   const row = rows[0]
   if (!row) throw new Error('throttle_upsert_returned_no_rows')
   return {
@@ -105,9 +117,10 @@ async function checkBucket(
   db: SqlClient,
   bucket: ThrottleBucket,
   key: string,
+  timeoutMs?: number,
 ): Promise<ThrottleDecision> {
   const limits = THROTTLE_LIMITS[bucket]
-  const hit = await hitBucket(db, key, limits.windowSeconds)
+  const hit = await hitBucket(db, key, limits.windowSeconds, timeoutMs)
   if (hit.hits > limits.maxHits) {
     return {
       allowed: false,
@@ -132,12 +145,39 @@ export type ThrottleSubject = {
 export async function enforceThrottle(
   db: SqlClient,
   subject: ThrottleSubject,
+  timeoutMs?: number,
 ): Promise<ThrottleDecision> {
-  const gap = await checkBucket(db, 'gap', gapBucketKey(subject.ip, subject.pepper))
+  const gap = await checkBucket(db, 'gap', gapBucketKey(subject.ip, subject.pepper), timeoutMs)
   if (!gap.allowed) return gap
 
-  const ip = await checkBucket(db, 'ip', ipBucketKey(subject.ip, subject.pepper))
+  const ip = await checkBucket(db, 'ip', ipBucketKey(subject.ip, subject.pepper), timeoutMs)
   if (!ip.allowed) return ip
 
-  return checkBucket(db, 'email', emailBucketKey(subject.email))
+  return checkBucket(db, 'email', emailBucketKey(subject.email), timeoutMs)
+}
+
+/**
+ * Applies the healthcheck bucket (60 checks per minute per IP). Kept separate
+ * from the form buckets so a monitor never consumes a visitor's quota.
+ * Throws only on database failures; the health route decides the fail-open
+ * policy (a down counter must not hide a down database).
+ */
+export async function enforceHealthThrottle(
+  db: SqlClient,
+  subject: { ip: string; pepper: string },
+  timeoutMs?: number,
+): Promise<LimitDecision> {
+  const hit = await hitBucket(
+    db,
+    healthBucketKey(subject.ip, subject.pepper),
+    HEALTH_THROTTLE_LIMITS.windowSeconds,
+    timeoutMs,
+  )
+  if (hit.hits > HEALTH_THROTTLE_LIMITS.maxHits) {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil(hit.retryAfterSeconds)),
+    }
+  }
+  return { allowed: true }
 }

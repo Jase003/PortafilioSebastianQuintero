@@ -6,8 +6,10 @@
  *
  * Required: `DATABASE_URL`, `IP_HASH_PEPPER`, `ALLOWED_ORIGINS`.
  * Optional: `CRON_SECRET`, `EMAIL_DRIVER`, `RESEND_API_KEY`,
- * `CONTACT_FROM_EMAIL`, `CONTACT_FROM_NAME`, `CONTACT_TO_EMAIL`, `APP_VERSION`.
+ * `CONTACT_FROM_EMAIL`, `CONTACT_FROM_NAME`, `CONTACT_TO_EMAIL`, `APP_VERSION`,
+ * `POLICY_VERSION`.
  */
+import { POLICY_VERSION_PATTERN } from '../../shared/contact-contract'
 
 export type EmailDriver = 'resend' | 'log'
 
@@ -26,6 +28,8 @@ export type ApiConfig = {
   cronSecret: string | null
   email: EmailConfig
   appVersion: string
+  /** Accepted privacy policy version; `null` disables the comparison. */
+  policyVersion: string | null
 }
 
 export class ConfigError extends Error {
@@ -67,6 +71,20 @@ function parseEmailDriver(raw: string | undefined): EmailDriver {
   return raw?.trim().toLowerCase() === 'resend' ? 'resend' : 'log'
 }
 
+const POLICY_VERSION_RE = new RegExp(POLICY_VERSION_PATTERN)
+
+/**
+ * Reads the optional policy version. A malformed value fails the boot instead
+ * of silently disabling the comparison: the check is a privacy control and a
+ * typo must surface in the healthcheck, not vanish (ADR-010).
+ */
+function parsePolicyVersion(env: NodeJS.ProcessEnv): string | null {
+  const value = required(env, 'POLICY_VERSION')
+  if (!value) return null
+  if (!POLICY_VERSION_RE.test(value)) throw new ConfigError(['POLICY_VERSION'])
+  return value
+}
+
 /**
  * Reads and validates the environment. Throws `ConfigError` (names only) so the
  * caller can answer 503 without leaking configuration.
@@ -82,6 +100,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   if (allowedOrigins.length === 0) missing.push('ALLOWED_ORIGINS')
   if (missing.length > 0) throw new ConfigError(missing)
 
+  const policyVersion = parsePolicyVersion(env)
+
   return {
     // Non-null assertions are safe: both were validated above.
     databaseUrl: databaseUrl as string,
@@ -96,5 +116,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
       to: required(env, 'CONTACT_TO_EMAIL'),
     },
     appVersion: required(env, 'APP_VERSION') ?? '0.0.0',
+    policyVersion,
   }
 }

@@ -23,7 +23,9 @@ import {
   persistContact,
 } from './_lib/contact-service'
 import type { SqlClient } from './_lib/db'
-import { createSqlClient, isDatabaseUnavailable } from './_lib/db'
+import { createSqlClient, DEFAULT_DB_TIMEOUT_MS, isDatabaseUnavailable } from './_lib/db'
+import type { Deadline } from './_lib/deadline'
+import { createDeadline, isDeadlineExceeded } from './_lib/deadline'
 import type { EmailSender } from './_lib/email'
 import { createEmailSender, EMAIL_TIMEOUT_MS } from './_lib/email'
 import type { RequestContext } from './_lib/http'
@@ -60,6 +62,8 @@ export type ContactDeps = {
   now: () => Date
   newId: () => string
   newRequestId: () => string
+  /** Total request budget; tests shrink it to exercise the deadline. */
+  budgetMs: number
 }
 
 export function createContactDeps(overrides: Partial<ContactDeps> = {}): ContactDeps {
@@ -73,6 +77,7 @@ export function createContactDeps(overrides: Partial<ContactDeps> = {}): Contact
     now: overrides.now ?? (() => new Date()),
     newId: overrides.newId ?? (() => randomUUID()),
     newRequestId: overrides.newRequestId ?? (() => randomUUID()),
+    budgetMs: overrides.budgetMs ?? TOTAL_BUDGET_MS,
   }
 }
 
@@ -214,10 +219,8 @@ async function submitContact(
   request: Request,
   context: RequestContext,
   deps: ContactDeps,
-  startedAt: number,
+  deadline: Deadline,
 ): Promise<Response> {
-  const deadline = startedAt + TOTAL_BUDGET_MS
-
   let idempotencyKey: string | null
   let payload: unknown
   try {
@@ -230,6 +233,9 @@ async function submitContact(
     }
     throw error
   }
+
+  // Reading the body is I/O too: never start a dependency with a spent budget.
+  deadline.assertAlive()
 
   if (!isPlainRecord(payload)) {
     return errorResponse(context, 422, 'validation_error', {
@@ -289,10 +295,30 @@ async function submitContact(
     return errorResponse(context, 422, 'validation_error', { fields: lengthIssues })
   }
 
+  // Optional authority check: the accepted privacy version must be the one the
+  // site is publishing (`POLICY_VERSION`). Without the variable the format-only
+  // rule of the contract applies.
+  const expectedPolicyVersion = deps.config.policyVersion
+  if (expectedPolicyVersion !== null && input.policyVersion !== expectedPolicyVersion) {
+    deps.log.info('contact.rejected', {
+      requestId: context.requestId,
+      route: ROUTE,
+      outcome: 'policy_version',
+      field: 'policyVersion',
+    })
+    return errorResponse(context, 422, 'validation_error', {
+      fields: [fieldIssue('policyVersion', 'invalid_value')],
+    })
+  }
+
   // Idempotent retry: answer the stored submission without spending quota.
   if (idempotencyKey !== null) {
     try {
-      const existing = await findContactByKey(deps.db, idempotencyKey)
+      const existing = await findContactByKey(
+        deps.db,
+        idempotencyKey,
+        deadline.budgetFor(DEFAULT_DB_TIMEOUT_MS),
+      )
       if (existing) {
         deps.log.info('contact.duplicate', {
           requestId: context.requestId,
@@ -315,11 +341,16 @@ async function submitContact(
   }
 
   try {
-    const decision = await enforceThrottle(deps.db, {
-      ip: extractClientIp(request.headers),
-      email: input.email,
-      pepper: deps.config.ipHashPepper,
-    })
+    deadline.assertAlive()
+    const decision = await enforceThrottle(
+      deps.db,
+      {
+        ip: extractClientIp(request.headers),
+        email: input.email,
+        pepper: deps.config.ipHashPepper,
+      },
+      deadline.budgetFor(DEFAULT_DB_TIMEOUT_MS),
+    )
     if (!decision.allowed) {
       deps.log.warn('throttle.rejected', {
         requestId: context.requestId,
@@ -332,6 +363,8 @@ async function submitContact(
       })
     }
   } catch (error) {
+    // A spent budget is not a throttle failure: it must abort the request.
+    if (isDeadlineExceeded(error)) throw error
     // Controlled fail-open: the message is more valuable than the counter.
     deps.log.warn('throttle.error', {
       requestId: context.requestId,
@@ -342,11 +375,16 @@ async function submitContact(
 
   let persisted: PersistedContact
   try {
-    persisted = await persistContact(deps.db, {
-      id: deps.newId(),
-      request: input,
-      idempotencyKey,
-    })
+    deadline.assertAlive()
+    persisted = await persistContact(
+      deps.db,
+      {
+        id: deps.newId(),
+        request: input,
+        idempotencyKey,
+      },
+      deadline.budgetFor(DEFAULT_DB_TIMEOUT_MS),
+    )
   } catch (error) {
     if (error instanceof PersistConflictError || isDatabaseUnavailable(error)) {
       deps.log.error('contact.persist_failed', {
@@ -366,40 +404,47 @@ async function submitContact(
       duplicate: true,
     })
   } else {
-    const remaining = deadline - Date.now()
+    // The message is committed: a spent budget only skips the notification
+    // (the cron retries it), it never turns a stored submission into an error.
+    const remaining = deadline.remainingMs()
     try {
-      const outcome = await notifyPersistedContact(
-        deps.db,
-        deps.email,
-        {
-          submissionId: persisted.id,
-          receivedAt: persisted.receivedAt,
-          message: {
-            name: input.name,
-            email: input.email,
-            reason: input.reason,
-            serviceId: input.reason === 'freelance' ? (input.serviceId ?? null) : null,
-            message: input.message,
-            policyVersion: input.policyVersion,
+      if (remaining > 0) {
+        const outcome = await notifyPersistedContact(
+          deps.db,
+          deps.email,
+          {
+            submissionId: persisted.id,
+            receivedAt: persisted.receivedAt,
+            message: {
+              name: input.name,
+              email: input.email,
+              reason: input.reason,
+              serviceId: input.reason === 'freelance' ? (input.serviceId ?? null) : null,
+              message: input.message,
+              policyVersion: input.policyVersion,
+            },
+            emailConfig: deps.config.email,
           },
-          emailConfig: deps.config.email,
-        },
-        { timeoutMs: Math.min(EMAIL_TIMEOUT_MS, remaining) },
-      )
+          {
+            timeoutMs: Math.min(EMAIL_TIMEOUT_MS, remaining),
+            remainingMs: () => deadline.remainingMs(),
+          },
+        )
 
-      if (outcome.status === 'failed') {
-        deps.log.warn('notification.failed', {
-          requestId: context.requestId,
-          route: ROUTE,
-          errorCode: outcome.errorCode,
-        })
-      }
-      if (outcome.updateFailed) {
-        deps.log.error('notification.record_failed', {
-          requestId: context.requestId,
-          route: ROUTE,
-          errorCode: 'notification_update_failed',
-        })
+        if (outcome.status === 'failed') {
+          deps.log.warn('notification.failed', {
+            requestId: context.requestId,
+            route: ROUTE,
+            errorCode: outcome.errorCode,
+          })
+        }
+        if (outcome.updateFailed) {
+          deps.log.error('notification.record_failed', {
+            requestId: context.requestId,
+            route: ROUTE,
+            errorCode: 'notification_update_failed',
+          })
+        }
       }
     } catch (error) {
       // The message is already committed: a notification bug must not turn a
@@ -417,6 +462,7 @@ async function submitContact(
 
 export async function handleContact(request: Request, deps: ContactDeps): Promise<Response> {
   const startedAt = Date.now()
+  const deadline = createDeadline(deps.budgetMs)
   const context = createRequestContext(request, {
     route: ROUTE,
     allowedOrigins: deps.config.allowedOrigins,
@@ -426,7 +472,7 @@ export async function handleContact(request: Request, deps: ContactDeps): Promis
 
   const router = createMethodRouter({
     methods: {
-      POST: (req, ctx) => submitContact(req, ctx, deps, startedAt),
+      POST: (req, ctx) => submitContact(req, ctx, deps, deadline),
       OPTIONS: (_req, ctx) => preflightResponse(ctx, 'POST, OPTIONS'),
     },
   })
@@ -437,13 +483,24 @@ export async function handleContact(request: Request, deps: ContactDeps): Promis
       ? errorResponse(context, 403, 'forbidden_origin')
       : await router.handle(request, context)
   } catch (error) {
-    deps.log.error('request.failed', {
-      requestId: context.requestId,
-      route: ROUTE,
-      method: context.method,
-      errorCode: errorCodeOf(error),
-    })
-    response = errorResponse(context, 500, 'internal_error')
+    if (isDeadlineExceeded(error)) {
+      deps.log.warn('request.deadline_exceeded', {
+        requestId: context.requestId,
+        route: ROUTE,
+        method: context.method,
+        status: 503,
+        errorCode: 'deadline_exceeded',
+      })
+      response = errorResponse(context, 503, 'service_unavailable', { retryAfterSeconds: 60 })
+    } else {
+      deps.log.error('request.failed', {
+        requestId: context.requestId,
+        route: ROUTE,
+        method: context.method,
+        errorCode: errorCodeOf(error),
+      })
+      response = errorResponse(context, 500, 'internal_error')
+    }
   }
 
   deps.log.info('request.completed', {
