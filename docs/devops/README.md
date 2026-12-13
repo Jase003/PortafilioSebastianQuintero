@@ -12,9 +12,11 @@ Esta carpeta la mantiene el agente `devops` para documentar la preparación de r
 
 ## Archivos de infraestructura
 
-- `deploy/.htaccess`: servidor de producción (404 real, cabeceras, caché, compresión, `noindex` provisional).
+- `deploy/.htaccess`: plantilla del servidor de producción (404 real, cabeceras, caché, compresión, `noindex` provisional). El dominio y los hashes CSP se inyectan en cada build.
 - `.github/workflows/ci.yml`: verificación (sin despliegue).
-- `vercel.json`: funciones Node 22, cron diario y cabeceras del API.
-- `scripts/release-htaccess.mjs`: copia `deploy/.htaccess` a `dist/` y resuelve el dominio de la CSP.
+- `.github/dependabot.yml`: actualización semanal de npm y mensual de acciones, sin auto-merge.
+- `vercel.json`: funciones, cron diario y cabeceras del API.
+- `scripts/postbuild.ts` (propiedad de `frontend`): resuelve dominio, inyecta hashes CSP, copia el `.htaccess` y genera `404.html`.
+- `scripts/release-htaccess.mjs`: **obsoleto**, no usar después del build (sobrescribe el `.htaccess` sin hashes). Reportado para eliminarlo.
 
 `devops` prepara y valida; no ejecuta despliegues reales. El `lead` confirma con el usuario antes de publicar.

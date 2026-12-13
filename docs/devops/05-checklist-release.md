@@ -8,30 +8,35 @@
 
 ---
 
-## 1. Estado actual del repositorio (2026-12-13)
+## 1. Estado actual del repositorio (revisado 2026-12-13, segunda ronda)
 
-Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.**
+Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.** Lo marcado como ✅ en esta tabla lo verifiqué ejecutando los comandos en esta revisión; lo que dice "reportado" no lo reproduje y por eso no se marca en las secciones siguientes.
 
-| Área | Estado | Detalle |
+| Área | Estado | Evidencia / detalle |
 |---|---|---|
-| `.htaccess` de producción | ✅ escrito | `deploy/.htaccess`; requiere resolución del dominio en build |
-| Copia del `.htaccess` al artefacto | ✅ resuelto | `postbuild` (`scripts/postbuild.ts`) lo copia y genera `404.html`; `scripts/release-htaccess.mjs` resuelve además el dominio de la CSP |
-| `scripts/serve-dist.ts` y `scripts/smoke.ts` | ✅ disponibles | smoke de contenido y 404 local/producción |
+| Código de aplicación (`src/`, `api/`, `shared/`) | ✅ implementado | `npm run ci` completo en verde (reportado por `lead`); **189 tests / 15 archivos** ejecutados aquí |
+| Validación de contenido | ✅ existe | `npm run content:check` → `OK — 2 proyectos, 4 servicios, 6 rutas` |
+| Gates del artefacto (`scripts/verify-build.ts`) | ✅ ampliado | un único `<title>` y una única meta description, `lang="es-CO"`, canonical, OG, JSON-LD `Person`, sitemap, 404, `.htaccess` con `ErrorDocument`, CSP/HSTS/nosniff y **cobertura de los hashes SHA-256 de los scripts inline**; `verify:build OK — 9 páginas` |
+| SSG | ✅ 9 páginas + `404.html` | 10 archivos HTML en `dist/` |
+| `postbuild` | ✅ resuelve dominio y CSP | resuelve `[DOMINIO]` desde `SITE_DOMAIN` o `VITE_SITE_URL`, inyecta los hashes SHA-256 en `script-src`, copia `.htaccess`, genera `404.html` y elimina `/404/` |
+| Hashes CSP | ✅ por build, no versionados | 10 hashes en el `.htaccess` del artefacto; `deploy/.htaccess` mantiene `script-src 'self'` como plantilla |
+| `beasties` (critical CSS inline) | ✅ desactivado | el HTML generado no contiene `<style>`: `style-src 'self'` se cumple |
+| Fuentes | ✅ subset latin único | 1 `preload` de `woff2` por página (48 KB según `lead`) |
+| Smoke local del artefacto | ✅ | `npm run smoke` → **13 comprobaciones OK**, incluido 404 real (`scripts/serve-dist.ts` + `scripts/smoke.ts`) |
+| Lighthouse (navegador real) | ✅ reportado | 1,00 en accesibilidad, buenas prácticas y SEO en las 9 rutas (no reproducido en esta revisión) |
 | Workflow de CI | ✅ escrito | `.github/workflows/ci.yml` (Node 22, cache npm, concurrency, sin deploy) |
-| `vercel.json` | ✅ escrito | funciones Node 22, `maxDuration` 10, cron diario, cabeceras del API |
-| Documentación operativa | ✅ escrita | `01`–`05` en `docs/devops/` |
-| Código de aplicación (`src/`, `api/`, `scripts/*.ts`) | ⛔ no existe todavía | H1–H7 en curso por `frontend`/`backend` |
-| `scripts/verify-build.ts` / `validate-content.ts` | ⛔ no existen | gates 6.3 sin implementar |
-| Contenido definitivo (P-01, P-02) | ⛔ pendiente | hay `[PENDIENTE]` ⇒ `STRICT_CONTENT=1` falla ⇒ no se publica indexado |
+| `vercel.json` | ✅ escrito | `maxDuration` 10, cron diario, cabeceras del API |
+| `npm run db:migrate` / `db:status` | ✅ disponibles | `scripts/migrate.ts` (usa `DATABASE_URL`, no imprime la cadena) |
+| `APP_VERSION` | ✅ documentada | en `.env.example` y publicada en `/api/health` (`0.0.0` si falta) |
+| **Contenido definitivo (P-01, P-02)** | ⛔ pendiente | **34 `[PENDIENTE]`** en 4 HTML (`index`, `proyectos`, los 2 casos) ⇒ con `STRICT_CONTENT=1` el build falla ⇒ no se publica indexado |
 | Cuentas Vercel / Neon / Resend | ⛔ no creadas | dominio y hosting sí están contratados por el autor |
-| DNS (`api.`, SPF, DKIM, DMARC) | ⛔ no configurado | valores los entrega cada proveedor |
+| DNS (`api.`, SPF, DKIM, DMARC) | ⛔ no configurado | los valores exactos los entrega cada proveedor |
 | Monitor de uptime | ⛔ no configurado | requiere URL pública |
 | Backups de Neon | ⛔ no iniciados | primer `pg_dump` tras crear la base |
 | Rollback ensayado | ⛔ no ensayado | requiere una primera publicación |
-| `beasties` (critical CSS inline) vs CSP `style-src 'self'` | 🟨 riesgo latente, no bloqueante hoy | `vite.config.ts` mantiene `ssgOptions.beastiesOptions: { preload: 'media' }`. Verificado en el artefacto actual: el CSS se sirve como archivo externo y **no** hay `<style>` ni `onload=` en el HTML, así que la CSP estricta se cumple. Como la opción sigue activa, se recomienda retirarla (propiedad de `frontend`) y comprobar el HTML en cada release (paso 6 de `04-release.md` §3). |
-| Fuentes: precarga de todos los subsets | 🟨 observación para `frontend` | El HTML actual precarga varios `woff2` (`cyrillic`, `greek`, `latin-ext`…) desde `@fontsource-variable/inter`; el presupuesto exige **un** archivo latino ≤ 60 KB. Revisar en H8 (peso del inicio). |
+| `scripts/release-htaccess.mjs` | ⚠️ **obsoleto, no ejecutar** | sobrescribe `dist/.htaccess` con la copia de `deploy/.htaccess` **sin hashes CSP y con `[DOMINIO]`**: anularía lo que hace `postbuild`. Debe eliminarlo su propietario (`lead`/`frontend`); reportado como desfase |
 
-**Conclusión:** la infraestructura y el pipeline están preparados y verificados en sintaxis, pero **el release público está bloqueado por contenido y por cuentas**. Se puede publicar una versión provisional con `noindex` (bloque 9) en cuanto H0–H1 generen artefacto.
+**Conclusión:** el pipeline local y el artefacto están listos y verificados. **El release público está bloqueado sólo por contenido y por cuentas/DNS.** Se puede publicar en cuanto exista contenido definitivo (o aceptando `STRICT_CONTENT=0` + `noindex` provisional) y las cuentas estén creadas.
 
 ---
 
@@ -45,42 +50,46 @@ Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.**
 
 ## 3. A · Repositorio y pipeline
 
-- [ ] Rama dedicada (`feat/`, `fix/`, `docs/`, `chore/`); nunca `main`/`master`.
-- [ ] `git status` limpio; el release corresponde a un commit identificado.
-- [ ] `package.json` → `version` actualizada.
-- [ ] `node -v` → `v22.x`; `npm ci` sin errores ni cambios de lockfile.
-- [ ] `npm run typecheck` en verde.
-- [ ] `npm run lint` en verde.
-- [ ] `npm run content:check` en verde con `STRICT_CONTENT=1`.
-- [ ] `npm run test` en verde.
-- [ ] `npm run build` en verde (`dist/` generado).
-- [ ] `npm run sitemap` en verde.
-- [ ] `npm run verify:build` en verde.
-- [ ] CI (`quality`) en verde en el mismo commit.
+- [x] Rama dedicada (`feat/portfolio-mvp`, no `main`/`master`).
+- [ ] `git status` limpio y commit de release identificado (hoy hay `docs/qa/` y `resumen.md` sin comitear).
+- [ ] `package.json` → `version` actualizada para el release (`0.1.0` es la de desarrollo).
+- [x] Node compatible: `engines.node >= 22.11`; CI fija `22.x` (el equipo local usa 24.x, que cumple).
+- [x] `npm run typecheck` en verde.
+- [x] `npm run lint` en verde.
+- [ ] `npm run content:check` con `STRICT_CONTENT=1` — **falla hoy** por los 34 `[PENDIENTE]` (pasa con `0`).
+- [x] `npm run test` en verde (189 tests, 15 archivos).
+- [x] `npm run build` en verde (`dist/` con 9 páginas + `404.html`; `postbuild` informa dominio y nº de hashes).
+- [x] `npm run sitemap` en verde (8 URLs).
+- [x] `npm run verify:build` en verde (9 páginas, hashes CSP cubiertos).
+- [ ] CI (`quality`) en verde **en el commit exacto del release** (reportado verde; debe confirmarse sobre ese commit).
 - [ ] Job `audit` revisado (vulnerabilidades evaluadas; sin altas explotables en runtime).
 - [ ] Sin secretos comiteados (`git log -p` revisado en los archivos tocados).
 
+> Evidencia de esta revisión (2026-12-13, rama `feat/portfolio-mvp`): `content:check OK — 2 proyectos, 4 servicios, 6 rutas`; `Test Files 15 passed / Tests 189 passed`; `postbuild: dominio example.com, 10 hashes CSP`; `verify:build OK — 9 páginas`; `smoke OK — 13 comprobaciones`.
+
 ## 4. B · Contenido
 
-- [ ] Sin `[PENDIENTE]` en `dist/` (verificado con `Select-String`).
-- [ ] 7 rutas públicas con `title` ≤ 60 y `description` ≤ 160, únicos.
-- [ ] Canonical absoluto con barra final en todas las rutas.
-- [ ] OG 1200×630 por ruta; `og:locale = es_CO`; `twitter:card`.
-- [ ] JSON-LD `Person` en el inicio.
-- [ ] `sitemap.xml` sin `404` ni `contacto/gracias/`; `robots.txt` referencia el sitemap.
-- [ ] `noindex` sólo donde corresponde (gracias); decisión documentada sobre el `noindex` global (§9 de `04-release.md`).
+- [ ] Sin `[PENDIENTE]` en `dist/` — **hoy hay 34** en `index.html`, `proyectos/index.html` y los 2 casos de estudio.
+- [x] Cada página tiene **un solo** `<title>` (≤ 60) y **una sola** meta description (40–160), comprobado por `verify:build`.
+- [x] `lang="es-CO"` y canonical absoluto en las 9 páginas (`verify:build`).
+- [ ] OG 1200×630 real por ruta: `verify:build` exige presencia de `og:image`, pero **las dimensiones y el peso se validan a mano**.
+- [x] JSON-LD `@type: Person` en el inicio (`verify:build`).
+- [x] `sitemap.xml` sin `404` ni `contacto/gracias/` (8 URLs) y `robots.txt` referencia el sitemap y excluye `/contacto/gracias/` y `/cv/`.
+- [ ] `noindex` sólo donde corresponde: hoy el **`noindex` global provisional (bloque 9)** sigue activo junto al `noindex` de la página de gracias. Mantener hasta contenido definitivo (`04-release.md` §9).
 - [ ] CV con nombre de archivo legible y URL estable.
 - [ ] Política de privacidad con `version` (`YYYY-MM-DD`) publicada y coherente con el formulario.
 
 ## 5. C · Artefacto
 
-- [ ] `dist/404.html` existe y contiene el contenido de error (sin datos sensibles).
-- [ ] Un `index.html` por ruta del manifiesto, ninguno extra.
-- [ ] `dist/.htaccess` presente, con dominio resuelto (`Select-String '\[DOMINIO\]'` → sin resultados).
-- [ ] `dist/.htaccess` contiene `DirectoryIndex index.html`, `Options -MultiViews`, `ErrorDocument 404`, HSTS, CSP, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
-- [ ] Ningún HTML/JS con patrones de secreto (`postgres://`, `sk_`, `re_`, `DATABASE_URL`).
-- [ ] Peso del inicio ≤ 600 KB; JS inicial ≤ 95 KB gzip; CSS ≤ 20 KB gzip; fuentes ≤ 60 KB.
-- [ ] Sólo se precargan fuentes del subset latino (una familia, woff2).
+- [x] `dist/404.html` existe y contiene el contenido de error (sin datos sensibles).
+- [x] Un `index.html` por ruta del manifiesto, ninguno extra (9 páginas + `404.html`).
+- [x] `dist/.htaccess` presente, con dominio resuelto (`[DOMINIO]` → 0 ocurrencias).
+- [x] `dist/.htaccess` contiene `DirectoryIndex index.html`, `Options -MultiViews`, `ErrorDocument 404`, HSTS, CSP, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
+- [x] `script-src` incluye los hashes SHA-256 de los scripts inline del build y **no** contiene `unsafe-inline` (10 hashes; cobertura comprobada por `verify:build`).
+- [x] Ningún `<style>` inline en el HTML (CSS externo único).
+- [x] Ningún HTML/JS con patrones de secreto (`postgres://`, `sk_`, `re_`, `DATABASE_URL`) — `verify:build` en verde.
+- [ ] Peso del inicio ≤ 600 KB; JS inicial ≤ 95 KB gzip; CSS ≤ 20 KB gzip (Lighthouse 1,00 reportado; medir y anotar cifras).
+- [x] Sólo se precarga una fuente `woff2` del subset latino (48 KB).
 - [ ] Artefacto comprimido y guardado como `release-<YYYYMMDD-HHMM>.zip`.
 
 ## 6. D · Hosting, DNS y TLS
@@ -98,6 +107,8 @@ Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.**
 
 ## 7. E · Seguridad y cabeceras
 
+> Estos ítems se validan **contra producción** (respuesta HTTP real). Su equivalente en el artefacto (`dist/.htaccess`) está verificado en §5 C; aquí se confirma que el hosting los emite de verdad.
+
 - [ ] HSTS presente (`max-age=31536000`, sin `preload`).
 - [ ] CSP presente, **sin** `unsafe-inline` ni `unsafe-eval`.
 - [ ] `style-src 'self'` no rompe la página (sin `<style>` inline en el HTML servido).
@@ -109,7 +120,7 @@ Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.**
 - [ ] HTML → `cache-control: max-age=0, must-revalidate`.
 - [ ] `/cv/<archivo>.pdf` → `X-Robots-Tag: noindex`.
 - [ ] `.htaccess`, `.env`, `.git` inaccesibles (404/403).
-- [ ] Consola del navegador sin violaciones de CSP en las 7 rutas y en ambos temas.
+- [ ] Consola del navegador sin violaciones de CSP en las 9 páginas y en ambos temas.
 - [ ] Comprobación de que no existe catch-all a `index.html` en el `.htaccess`.
 - [ ] Compresión activa (gzip/br) o limitación documentada.
 
@@ -117,16 +128,17 @@ Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.**
 
 - [ ] `api/` y `shared/` desplegados desde el mismo commit.
 - [ ] Node.js 22.x configurado en el proyecto.
-- [ ] Variables de entorno completas (9) en Production.
+- [ ] Variables de entorno completas (**10**, ver `api/README.md`): `DATABASE_URL`, `IP_HASH_PEPPER`, `ALLOWED_ORIGINS`, `CRON_SECRET`, `RESEND_API_KEY`, `CONTACT_FROM_EMAIL`, `CONTACT_FROM_NAME`, `CONTACT_TO_EMAIL`, `EMAIL_DRIVER=resend`, `APP_VERSION`.
+- [ ] `APP_VERSION` coincide con la versión publicada y con lo que muestra `/api/health`.
 - [ ] `CRON_SECRET` presente; cron de Vercel programado a las 04:00 UTC.
-- [ ] `GET /api/health` → 200 con `db:up` y `email:configured`.
+- [ ] `GET /api/health` → **200** con `db: up` y `email: configured` (verificado para este release, no sólo existente).
 - [ ] Preflight `OPTIONS /api/contact` desde el origen del sitio → 204 con `Access-Control-Allow-Origin` y `Vary: Origin`.
 - [ ] `OPTIONS` desde un origen ajeno → 403.
 - [ ] `GET /api/cron/maintenance` sin token → 401; con token → 200 y contadores.
 - [ ] `405` con cabecera `Allow` en verbo no soportado; `404` en ruta desconocida.
 - [ ] `Cache-Control: no-store` y `X-Request-Id` en todas las respuestas.
 - [ ] Logs revisados: sin nombre, email, mensaje, IP ni user-agent.
-- [ ] Rotación de secretos documentada y probada al menos una vez.
+- [ ] Rotación de `CRON_SECRET` y `IP_HASH_PEPPER` probada al menos una vez (`04-release.md` §18).
 
 ## 9. G · Base de datos (Neon)
 
@@ -159,6 +171,7 @@ Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.**
 ## 12. J · Publicación, smoke tests y rollback
 
 - [ ] `.htaccess` subido en último lugar.
+- [ ] `BASE_URL=https://[DOMINIO] npm run smoke` en verde (13 comprobaciones de contenido y 404 real) — ya verificado en local contra `dist/`.
 - [ ] Smoke tests de `04-release.md` §8 ejecutados y en verde (sitio, API, formulario).
 - [ ] Formulario probado en ventana privada: confirmación anunciada + fila en BD + correo recibido.
 - [ ] Formulario probado sin JavaScript: `303` a `/contacto/gracias/`.

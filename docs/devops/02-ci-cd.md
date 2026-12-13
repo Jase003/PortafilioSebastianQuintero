@@ -54,12 +54,14 @@ Archivo: `.github/workflows/ci.yml`. Job principal `quality`:
 | 2 | Tipos | `npm run typecheck` | `tsc --noEmit` en app y node | error de tipos (rompe el build igual, pero aquí se identifica solo) |
 | 3 | Lint | `npm run lint` | ESLint 9 + reglas de límites entre módulos (`src` ↔ `api` ↔ `shared`) | import cruzado, `no-console`, hook mal usado |
 | 4 | Contenido | `npm run content:check` | Zod del contenido, longitudes SEO, slugs únicos, `[PENDIENTE]` tolerable en dev | contenido inválido (debe romperse en CI, no en producción) |
-| 5 | Pruebas | `npm run test` | Vitest: unidad, contrato Zod, axe de componentes | regresión funcional o de accesibilidad |
-| 6 | Build | `npm run build` | SSG → `dist/` con un HTML por ruta; el `postbuild` copia `deploy/.htaccess` y genera `404.html` | fallo de prerender, import roto, error de plantilla |
+| 5 | Pruebas | `npm run test` | Vitest: unidad, contrato Zod, axe de componentes (189 pruebas en 15 archivos) | regresión funcional o de accesibilidad |
+| 6 | Build | `npm run build` | SSG → `dist/` con un HTML por ruta; el `postbuild` normaliza títulos, resuelve el dominio, **inyecta los hashes CSP**, copia `.htaccess` y genera `404.html` | fallo de prerender, import roto, error de plantilla, falta de scripts inline o marcador `[DOMINIO]` sin resolver |
 | 7 | Sitemap | `npm run sitemap` | `dist/sitemap.xml` y `dist/robots.txt` desde el manifiesto | sitemap desincronizado de las rutas |
-| 8 | Gates del artefacto | `npm run verify:build` | 1 HTML por ruta, head completo, canonical, OG, peso, sin secretos | artefacto no publicable |
+| 8 | Gates del artefacto | `npm run verify:build` | 1 HTML por ruta; **un solo `<title>` y una sola meta description** con longitudes; `lang`; canonical; OG; JSON-LD `Person`; sitemap/robots; 404; `.htaccess` con `ErrorDocument`/CSP/HSTS/nosniff; **cobertura de los hashes de cada script inline** y ausencia de `unsafe-inline` en `script-src`; escaneo de secretos | artefacto no publicable |
 | 9 | Invariantes mínimos | `test -f dist/404.html .htaccess sitemap.xml robots.txt` | el artefacto contiene lo que el `.htaccess` promete | falta la copia de `deploy/.htaccess` o el 404 |
 | 10 | Artefacto | `actions/upload-artifact` | `dist/` descargable 7 días | sólo informativo |
+
+> Los hashes CSP son **específicos de cada build**: el `.htaccess` subido como artefacto no es comparable entre ejecuciones y no debe reutilizarse de una ejecución anterior.
 
 Job secundario `audit`:
 
@@ -121,6 +123,7 @@ permissions:
 | Acciones no oficiales | ninguna |
 | Scripts de instalación | `npm ci` ejecuta sólo lo que declare el lockfile; `allowScripts` de `package.json` limita binarios nativos (`esbuild`, `sharp`) |
 | Secretos | prohibidos en el workflow y en el repositorio |
+| Actualizaciones de dependencias | Dependabot (npm semanal, acciones mensual) **sin auto-merge** |
 
 **Actualizar una acción** (procedimiento):
 
@@ -131,7 +134,7 @@ git ls-remote https://github.com/actions/checkout refs/tags/v4
 
 Se cambia el SHA, se anota la versión en el comentario y se abre PR. Nunca se usa una etiqueta móvil (`v4`) como referencia ejecutable.
 
-**Recomendado (no implementado aún):** `.github/dependabot.yml` con ecosistema `npm` (semanal) y `github-actions` (mensual). Requiere aprobación del `lead` porque añade ruido de PRs; no se crea en este entregable.
+**Dependabot (`.github/dependabot.yml`):** activado para `npm` (semanal, lunes 06:00 UTC, máximo 5 PRs) y `github-actions` (mensual). **Sin auto-merge**: cada PR pasa por `ci` y por revisión humana; las actualizaciones de acciones se fijan después por SHA. No toca el workflow actual ni añade secretos.
 
 ---
 
@@ -163,16 +166,18 @@ Y, para el release:
 
 ```powershell
 $env:STRICT_CONTENT = '1'
-$env:SITE_DOMAIN = '[DOMINIO]'
+$env:SITE_DOMAIN = '[DOMINIO]'          # si falta, postbuild usa el host de VITE_SITE_URL
 $env:VITE_SITE_URL = 'https://[DOMINIO]'
 $env:VITE_API_BASE_URL = 'https://api.[DOMINIO]'
-npm run build
+$env:APP_VERSION = '<version de package.json>'   # sólo para el panel de Vercel, no para el build
+npm run build          # incluye postbuild: dominio + hashes CSP + .htaccess + 404.html
 npm run sitemap
-node scripts/release-htaccess.mjs
 npm run verify:build
 ```
 
 `npm run ci` es el contrato: si CI y local divergen, gana CI (es el entorno reproducible).
+
+> El `postbuild` ya deja `dist/.htaccess` listo. **No** se ejecuta `scripts/release-htaccess.mjs`: quedó obsoleto y sobrescribiría el archivo con la plantilla sin hashes ni dominio.
 
 ---
 
@@ -183,8 +188,10 @@ npm run verify:build
 | `npm ci` falla con "lock file out of sync" | `package.json` cambió sin regenerar `package-lock.json` | `npm install` local, commit del lockfile |
 | `typecheck` pasa en local y falla en CI | mayúsculas/minúsculas en imports (Windows no distingue, Linux sí) | corregir el caso exacto del path |
 | `content:check` falla por `[PENDIENTE]` | `STRICT_CONTENT=1` en local | usar `0` en desarrollo; `1` sólo para release |
-| `verify:build` falla por metadatos | el manifiesto de rutas y el HTML generado divergen | revisar `src/routes.tsx` y la plantilla de head |
-| `test -f dist/.htaccess` falla | no se copió `deploy/.htaccess` | ejecutar `node scripts/release-htaccess.mjs` tras el build |
+| `verify:build` falla por metadatos | el manifiesto de rutas y el HTML generado divergen, o hay más de un `<title>`/description | revisar `src/routes.tsx`, el head de cada página y el `postbuild` |
+| `verify:build` falla por hash CSP | un script inline se generó después de calcular los hashes, o se editó `dist/.htaccess` | reconstruir (`npm run build`); **nunca** editar el `.htaccess` del artefacto |
+| `postbuild` falla con "quedó el marcador `[DOMINIO]`" | no hay `SITE_DOMAIN` ni `VITE_SITE_URL` utilizable | definir `SITE_DOMAIN` antes del build |
+| `test -f dist/.htaccess` falla | el `postbuild` no se ejecutó (build interrumpido) | `npm run build` completo |
 | Job `audit` en rojo sin bloquear | dependencia vulnerable conocida | evaluar en la checklist de release; actualizar si hay parche |
 | Ejecución cancelada | `concurrency` canceló una ejecución anterior | relanzar desde *Actions → Re-run* |
 
@@ -198,6 +205,6 @@ npm run verify:build
 | Job de deploy a Vercel (`vercel --prod`) | si los cambios de API se vuelven frecuentes | mismo motivo; añade credencial de despliegue |
 | Lighthouse CI con presupuesto | cuando exista URL estable con contenido real | necesita el sitio publicado y contenido definitivo (H8) |
 | Staging automatizado por PR | si hay más de un colaborador | coste y superficie desproporcionados hoy |
-| Dependabot | tras el primer release estable | ruido de PRs en un repo de un solo autor |
+| Auto-merge de Dependabot | nunca sin un gate de QA que valide el sitio generado | el merge sigue siendo decisión del `lead` |
 
 Cualquier incorporación pasa por `lead` y por la checklist de release.

@@ -68,6 +68,7 @@ ALLOWED_ORIGINS=http://localhost:5173
 CRON_SECRET=[SECRETO]
 EMAIL_DRIVER=log
 STRICT_CONTENT=0
+APP_VERSION=0.1.0
 ```
 
 ### 3.2 Comandos
@@ -75,14 +76,15 @@ STRICT_CONTENT=0
 | Objetivo | Comando |
 |---|---|
 | Frontend con recarga en caliente | `npm run dev` |
-| Frontend + funciones + env local | `npm run api:dev` (`vercel dev`; requiere `vercel login` una vez) |
+| Frontend + funciones + env local | `npx vercel dev` (requiere `vercel login` una vez). **No** existe script npm `api:dev`: desfase reportado al `lead` |
 | Verificación completa | `npm run ci` |
 | Sólo pruebas | `npm run test` / `npm run test:watch` |
 | Contenido | `npm run content:check` |
 | Artefacto | `npm run build && npm run sitemap && npm run verify:build` |
-| Servir el artefacto (404 real, sin SPA fallback) | `npx tsx scripts/serve-dist.ts` (`PORT=4173` por defecto) |
-| Smoke tests estáticos | `npx tsx scripts/smoke.ts` (`BASE_URL` por defecto `http://localhost:4173`) |
-| Copia del `.htaccess` al artefacto | automática en `npm run build` (`postbuild`); dominio resuelto con `node scripts/release-htaccess.mjs` |
+| Servir el artefacto (404 real, sin SPA fallback) | `npm run serve:dist` (`PORT=4173` por defecto) |
+| Smoke tests estáticos | `npm run smoke` (`BASE_URL` por defecto `http://localhost:4173`) |
+| Migraciones / estado de la base | `npm run db:migrate` / `npm run db:status` (leen `DATABASE_URL`) |
+| `.htaccess` del artefacto | automático en `npm run build` (`postbuild`): dominio + hashes CSP. No requiere ningún script extra |
 
 ### 3.3 Reglas del entorno local
 
@@ -120,30 +122,30 @@ Detalle completo: `02-ci-cd.md`.
 ```powershell
 # 1. Build "de release" (idéntico al que se publicará)
 $env:STRICT_CONTENT = '1'
-$env:SITE_DOMAIN = '[DOMINIO]'
+$env:SITE_DOMAIN = '[DOMINIO]'          # si falta, postbuild usa el host de VITE_SITE_URL
 $env:VITE_SITE_URL = 'https://[DOMINIO]'
 $env:VITE_API_BASE_URL = 'https://api.[DOMINIO]'
-npm run build
+npm run build          # incluye postbuild: dominio + hashes CSP + .htaccess + 404.html
 npm run sitemap
-node scripts/release-htaccess.mjs
 npm run verify:build
 
 # 2. Servir el artefacto tal cual (index.html por directorio, 404 real, sin SPA fallback)
 $env:PORT = '8080'
-npx tsx scripts/serve-dist.ts
+npm run serve:dist
 
-# 3. Smoke tests estáticos contra el artefacto servido
-#    (en otra terminal; incluye 200 por ruta, 404 real, sitemap, robots, theme-init)
+# 3. Smoke tests estáticos contra el artefacto servido (otra terminal)
 $env:BASE_URL = 'http://localhost:8080'
-npx tsx scripts/smoke.ts
+npm run smoke
 ```
 
 Notas:
 
-- `scripts/serve-dist.ts` resuelve `/proyectos/` → `proyectos/index.html`, devuelve **404 con `dist/404.html`** en rutas inexistentes y sirve tipos MIME correctos. Es el sustituto local más fiel al hosting, pero **no** aplica `.htaccess`: cabeceras, HSTS, CSP, caché y compresión sólo se validan en producción.
-- `scripts/smoke.ts` comprueba estados y contenido de las 7 rutas más `sitemap.xml`, `robots.txt`, `theme-init.js` y una ruta inexistente. Usa `redirect: 'manual'`, así que sirve para validar contenido, no redirecciones.
+- `npm run serve:dist` (`scripts/serve-dist.ts`) resuelve `/proyectos/` → `proyectos/index.html`, devuelve **404 con `dist/404.html`** en rutas inexistentes y sirve tipos MIME correctos. Es el sustituto local más fiel al hosting, pero **no** aplica `.htaccess`: cabeceras, HSTS, CSP, caché y compresión sólo se validan en producción.
+- `npm run smoke` (`scripts/smoke.ts`) comprueba estados y contenido de las rutas publicadas más `sitemap.xml`, `robots.txt`, `og/default.png`, `theme-init.js` y una ruta inexistente (13 comprobaciones). Usa `redirect: 'manual'`, así que sirve para validar contenido, no redirecciones.
+- **Los hashes CSP cambian en cada build.** El `.htaccess` del artefacto es de usar y tirar: no se copia entre builds ni se compara con el de otra ejecución. `postbuild` falla si queda el marcador de dominio.
 - `npm run preview` (Vite) aplica *SPA fallback*: puede devolver 200 en rutas inexistentes. No usarlo para validar 404.
-- Para el API: `npm run api:dev` en otra terminal y apuntar `VITE_API_BASE_URL=http://localhost:3000` (requiere recompilar).
+- Para el API: `npx vercel dev` en otra terminal y apuntar `VITE_API_BASE_URL=http://localhost:3000` (requiere recompilar). No hay script npm para esto (desfase reportado).
+- Base de datos de pruebas: `npm run db:status` y `npm run db:migrate` contra la rama `dev` (`DATABASE_URL` en la sesión).
 
 ### 5.3 Cómo se destruye
 

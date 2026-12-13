@@ -4,7 +4,7 @@
 **Autor:** `devops` · **Estado:** listo para revisión de `revisor` y `lead`
 **Base vinculante:** `docs/architecture/01-stack.md` (§4–§9), `03-contratos-api.md` (§3, §6), `04-adrs.md` (ADR-003/004/005/010/011/012), `05-plan-implementacion.md` (H0, H5, H8, H9).
 
-> Este documento describe la infraestructura **real** que hay que contratar y operar: dos planos de despliegue independientes (estáticos en Hostinger, API en Vercel) sobre una base de datos gestionada (Neon) y un proveedor de correo (Resend). No hay contenedores, ni Kubernetes, ni Terraform: con 7 rutas estáticas y 3 endpoints, cualquier orquestador añadiría coste y superficie sin beneficio (YAGNI).
+> Este documento describe la infraestructura **real** que hay que contratar y operar: dos planos de despliegue independientes (estáticos en Hostinger, API en Vercel) sobre una base de datos gestionada (Neon) y un proveedor de correo (Resend). No hay contenedores, ni Kubernetes, ni Terraform: con 9 páginas estáticas y 3 endpoints, cualquier orquestador añadiría coste y superficie sin beneficio (YAGNI).
 
 ---
 
@@ -115,7 +115,7 @@ Todo se define en `deploy/.htaccess` (fuente única, copiada al artefacto):
 | Directiva | Valor | Verificación |
 |---|---|---|
 | HSTS | `max-age=31536000` (sin `includeSubDomains`, sin `preload`) | `curl.exe -sI /` |
-| CSP | `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.[DOMINIO]; form-action 'self' https://api.[DOMINIO]; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; …` | cabecera + consola del navegador sin violaciones |
+| CSP | `default-src 'self'; script-src 'self' <hashes SHA-256 del build>; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.<dominio>; form-action 'self' https://api.<dominio>; frame-ancestors 'none'; frame-src 'none'; base-uri 'self'; object-src 'none'; …` | cabecera + consola del navegador sin violaciones |
 | `X-Content-Type-Options` | `nosniff` | cabecera |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | cabecera |
 | `X-Frame-Options` | `DENY` | cabecera |
@@ -128,7 +128,19 @@ Todo se define en `deploy/.htaccess` (fuente única, copiada al artefacto):
 
 `[DOMINIO]` se sustituye en el build (`SITE_DOMAIN`). Si quedara el marcador, el navegador bloquearía el `fetch` y el envío del formulario: la checklist de release lo detecta con un `grep`.
 
-**Riesgo latente de CSP en el build:** `vite.config.ts` mantiene `ssgOptions.beastiesOptions`, cuyo objetivo es inlinear el CSS crítico (`<style>…</style>`) y añadir un handler `onload=` al `<link>` de respaldo; ambos quedarían bloqueados por `style-src 'self'`/`script-src 'self'`. **Verificado en el artefacto actual (2026-12-13): el HTML generado referencia el CSS como archivo externo y no contiene `<style>` ni `onload=`**, así que la CSP se cumple hoy. Como la opción sigue configurada, existe riesgo de que un cambio de contenido active el inlining: la recomendación de `devops` es retirar `beastiesOptions` (propiedad de `frontend`) y verificar en cada release que el HTML no lleve CSS inline (paso 6 de `04-release.md` §3).
+**Cómo se materializa la CSP (estado real):** `deploy/.htaccess` es la **plantilla**: contiene `script-src 'self'` y el marcador de dominio. En cada build, `postbuild` (`scripts/postbuild.ts`):
+
+1. Sustituye el marcador por el host real (`SITE_DOMAIN` o, en su defecto, el host de `VITE_SITE_URL`; por defecto `example.com`).
+2. Calcula el **SHA-256 de cada script inline ejecutable** del HTML prerenderizado (excluye JSON-LD y `text/plain`) y los inyecta en `script-src` como `'sha256-…'`.
+3. Falla el build si no encuentra scripts inline o si queda el marcador.
+
+Consecuencias operativas:
+
+- **Los hashes no se editan a mano ni se versionan.** Cambian con cada build; el `.htaccess` publicado es un artefacto, no una fuente.
+- No se debe “corregir” una CSP en producción editando `public_html/.htaccess`: se corrige en `deploy/.htaccess` o en `postbuild` y se republica.
+- Comparar dos builds por sus hashes no tiene sentido; comparar por **estructura** (directivas y dominio) sí.
+- `beasties` (critical CSS inline) está **desactivado**: el CSS se sirve como archivo externo único, por lo que `style-src 'self'` se cumple y no hace falta hash de estilos. Verificado en el artefacto: sin `<style>` en el HTML.
+- `scripts/release-htaccess.mjs` quedó **obsoleto**: sobrescribe `dist/.htaccess` con la plantilla (sin hashes y con marcador). **No ejecutarlo después del build**; está reportado para eliminarlo.
 
 **Noindex provisional:** mientras el contenido tenga `[PENDIENTE]`, el bloque 9 de `.htaccess` envía `X-Robots-Tag: noindex, nofollow` en todas las respuestas. Se retira en el release final (procedimiento en `04-release.md` §9).
 
@@ -223,7 +235,7 @@ Consecuencias operativas:
 
 1. **Autosuspend**: la primera consulta tras inactividad cuesta ~100–300 ms. Aceptable con ≤ 100 contactos/mes.
 2. **Sin backups de largo plazo**: `pg_dump` mensual manual obligatorio (`04-release.md` §12).
-3. **Migraciones**: sólo hacia adelante, compatibles con la versión anterior del código; no hay *down migrations* (3 tablas, YAGNI).
+3. **Migraciones**: sólo hacia adelante, compatibles con la versión anterior del código; no hay *down migrations* (3 tablas, YAGNI). Herramientas del repositorio: `npm run db:migrate` (aplica pendientes, idempotente) y `npm run db:status` (lista aplicadas/pendientes); ambas leen `DATABASE_URL` y nunca la imprimen.
 4. **Volumen real esperado**: pocos MB al año; la cuota de 0,5 GB no es un riesgo.
 
 ---
@@ -284,6 +296,9 @@ Prohibido el prefijo `VITE_` para cualquier valor sensible: Vite lo incrusta en 
 | `ALLOWED_ORIGINS` | no | lista separada por comas |
 | `CRON_SECRET` | **sí** | autoriza el cron (Vercel la envía como `Bearer` automáticamente si existe con ese nombre) |
 | `EMAIL_DRIVER` | no | `resend` en producción, `log` en local |
+| `APP_VERSION` | no | versión publicada; se devuelve en `/api/health` (`0.0.0` si falta) |
+
+> Son **10** variables en producción. Si falta una obligatoria, `/api/contact` y `/api/health` responden `503` sin revelar cuál falta (sólo log `request.bootstrap_failed`). Detalle por variable: `api/README.md`.
 
 ### 7.3 Mantenimiento (local, nunca en CI)
 
@@ -357,7 +372,7 @@ Reglas: **nunca** se registran nombre, email, mensaje, IP ni user-agent. Un fall
 | Neon caído o autosuspend fallido | `503 service_unavailable` | `/api/health` → `db:down` | revisar panel de Neon; reintento del visitante |
 | Resend caído | el mensaje se guarda, no se notifica | `notified_at IS NULL` | el cron reintenta; revisar manualmente |
 | TLS caducado | aviso de navegador, HSTS agrava | monitor con comprobación de certificado | renovar en hPanel; forzar renovación |
-| CSP mal configurada | formulario bloqueado, tema sin arrancar | consola del navegador | corregir cabecera y republicar (rollback si urge) |
+| CSP mal configurada | formulario bloqueado o estilos ausentes | consola del navegador | reconstruir (los hashes se recalculan en cada build); nunca editar el `.htaccess` publicado |
 | Cuota de Resend agotada | sin notificaciones | panel de Resend | revisar volumen; plan B Brevo |
 | Dominio mal apuntado | 404 del hosting o sitio de parking | smoke test | corregir DNS (TTL bajo antes del cambio) |
 

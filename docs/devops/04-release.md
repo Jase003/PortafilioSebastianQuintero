@@ -47,14 +47,15 @@ Releases numeradas: `<YYYYMMDD-HHMM>`. El artefacto es el contenido completo de 
 ```powershell
 git status --short                 # debe estar limpio salvo lo ya comiteado
 git log --oneline -5               # identificar el commit del release
-node -v                            # v22.x
+node -v                            # >= 22.11 (CI fija 22.x)
 npm ci
 ```
 
 1. Anotar el commit en la checklist (`05-checklist-release.md`).
-2. Fijar la versión en `package.json` (`version`) — lo hace el `lead`.
+2. Fijar la versión en `package.json` (`version`) — lo hace el `lead` — y reflejarla en `VITE_APP_VERSION` (build) y `APP_VERSION` (Vercel).
 3. Verificar que `.env` local no se va a comitear (`git status` no debe mostrarlo).
 4. Avisar si hay cambios de API: determinan si hay que desplegar Vercel.
+5. Si hay migraciones pendientes: `npm run db:status` contra la rama correspondiente y planificarlas **antes** del código (§11).
 
 ---
 
@@ -69,12 +70,10 @@ $env:VITE_SITE_URL = 'https://[DOMINIO]'
 $env:VITE_API_BASE_URL = 'https://api.[DOMINIO]'
 $env:VITE_APP_VERSION = '<version de package.json>'
 
-npm run ci
-node scripts/release-htaccess.mjs
-npm run verify:build
+npm run ci          # build + postbuild (dominio, hashes CSP, .htaccess, 404.html) + verify:build
 ```
 
-> `npm run build` ya copia `deploy/.htaccess` a `dist/` mediante el `postbuild` del proyecto. El paso `node scripts/release-htaccess.mjs` **resuelve además el dominio** de la CSP (`[DOMINIO]` → host real) y vuelve a validar las invariantes del archivo; sin `SITE_DOMAIN` avisa y deja el marcador (válido para revisar en local, nunca para publicar).
+> `postbuild` ya hace todo lo que antes se hacía a mano: normaliza el `<title>`, resuelve `[DOMINIO]` (desde `SITE_DOMAIN` o el host de `VITE_SITE_URL`), **calcula e inyecta los hashes SHA-256 de los scripts inline** en `script-src`, copia el `.htaccess` y genera `404.html`. **No se ejecuta `scripts/release-htaccess.mjs`**: quedó obsoleto y sobrescribiría el `.htaccess` con la plantilla (sin hashes y con marcador).
 
 Comprobaciones obligatorias antes de subir nada:
 
@@ -82,26 +81,31 @@ Comprobaciones obligatorias antes de subir nada:
 # 1. El .htaccess del artefacto no conserva marcadores
 Select-String -Path dist/.htaccess -Pattern '\[DOMINIO\]' -SimpleMatch     # debe devolver nada
 
-# 2. No quedan pendientes de contenido
+# 2. La CSP es del build actual: hashes presentes y sin unsafe-inline en script-src
+Select-String -Path dist/.htaccess -Pattern "script-src 'self' 'sha256-"
+Select-String -Path dist/.htaccess -Pattern 'unsafe-inline'                # sólo comentarios; nunca dentro de script-src
+
+# 3. No quedan pendientes de contenido
 Select-String -Path dist -Pattern '\[PENDIENTE\]' -Recurse                 # debe devolver nada
 
-# 3. Existe el 404 y un HTML por ruta
+# 4. Existe el 404 y un HTML por ruta
 Get-ChildItem dist -Filter *.html -Recurse | Select-Object FullName
 Test-Path dist/404.html                                                    # True
 
-# 4. Sin rastro de secretos en el artefacto
+# 5. Sin rastro de secretos en el artefacto
 Select-String -Path dist -Pattern 'postgres://','sk_','re_[A-Za-z0-9]','DATABASE_URL' -Recurse  # nada
 
-# 5. Cabeceras esperadas presentes en el .htaccess
+# 6. Cabeceras esperadas presentes en el .htaccess
 Select-String -Path dist/.htaccess -Pattern 'Strict-Transport-Security','Content-Security-Policy','ErrorDocument 404','Options -MultiViews','DirectoryIndex index.html'
 
-# 6. Sin CSS ni JavaScript inline en el HTML (la CSP no admite 'unsafe-inline')
-#    Incluye detectar el critical-CSS inline de beasties y los handlers onload=.
+# 7. Sin CSS ni JavaScript inline en el HTML (la CSP no admite 'unsafe-inline')
 Get-ChildItem dist -Filter *.html -Recurse | Select-String -Pattern '<style','onload=','onclick=','javascript:'
 # esperado: sin resultados (el único script del head es /theme-init.js externo)
 ```
 
 > **Excepción legítima:** el `<script type="application/ld+json">` de JSON-LD sí puede aparecer: es un bloque de datos, no código ejecutable, y CSP no lo bloquea.
+>
+> **Nunca** se “arregla” la CSP editando `dist/.htaccess` ni `public_html/.htaccess`: los hashes cambian en cada build. Se corrige la plantilla o el `postbuild` y se vuelve a construir.
 
 Si cualquiera falla: **detener**. No se publica un artefacto que no pasa sus gates.
 
@@ -201,16 +205,21 @@ vercel deploy --prebuilt --prod
 Antes del primer deploy de cada release, confirmar en el panel:
 
 1. *Settings → Node.js Version* = 22.x.
-2. Variables de entorno completas (las 9 de `01-infraestructura.md` §7.2) en **Production** (y las públicas en Preview si se usa).
+2. Variables de entorno completas (**10**, ver `01-infraestructura.md` §7.2 y `api/README.md`) en **Production** (y las públicas en Preview si se usa). Incluye `APP_VERSION` con la versión del release y `EMAIL_DRIVER=resend`.
 3. `CRON_SECRET` presente: Vercel la envía automáticamente como `Authorization: Bearer …` al cron.
 4. Dominio `api.[DOMINIO]` verificado (CNAME activo, TLS emitido).
 
-Verificación:
+Verificación **obligatoria** (no basta con que el endpoint exista):
 
 ```powershell
+curl.exe -sS -o NUL -w "health: %{http_code}`n" https://api.[DOMINIO]/api/health
+# esperado: health: 200
+
 curl.exe -sS https://api.[DOMINIO]/api/health
-# esperado: {"ok":true,"data":{"status":"ok","db":"up","email":"configured","version":"<v>","checkedAt":"..."}}
+# esperado: {"ok":true,"data":{"status":"ok","db":"up","email":"configured","version":"<version del release>","checkedAt":"..."}}
 ```
+
+Criterio de aceptación del healthcheck: **`200` con `db: up`** y `version` igual a la publicada. Si responde `503`, `db: down` o `email: missing`, el release del API **no se acepta** (rollback del API, §10.3).
 
 ---
 
@@ -218,14 +227,14 @@ curl.exe -sS https://api.[DOMINIO]/api/health
 
 Ejecutar en orden. Cada línea tiene un resultado esperado; si uno falla → evaluar rollback (§10).
 
-**Pasada rápida automática** (contenido y estados de las 7 rutas, 404 real, sitemap, robots):
+**Pasada rápida automática** (contenido y estados de las 9 páginas, 404 real, sitemap, robots; 13 comprobaciones):
 
 ```powershell
 $env:BASE_URL = 'https://[DOMINIO]'
-npx tsx scripts/smoke.ts
+npm run smoke
 ```
 
-Complementar siempre con las comprobaciones de cabeceras, redirecciones y API de los apartados siguientes: `smoke.ts` no inspecciona cabeceras ni redirecciones.
+Complementar siempre con las comprobaciones de cabeceras, redirecciones y API de los apartados siguientes: `npm run smoke` no inspecciona cabeceras ni redirecciones.
 
 ### 8.1 Sitio
 
@@ -445,7 +454,7 @@ Si el ensayo supera 5 min, simplificar el procedimiento (por ejemplo, dejar el Z
 | Sin *down migrations* | el rollback de esquema es restaurar el backup o una migración compensatoria revisada (`02-modelo-datos.md` §8) |
 | Backup antes de migrar | `pg_dump` (§12) obligatorio antes de cualquier cambio de esquema en `main` |
 | Aprobación | la migración contra `main` la autoriza el `lead`; nunca desde CI ni desde un entorno local sin revisión |
-| Verificación | `npm run db:status` (aplicadas/pendientes) y `npm run db:migrate` contra la cadena **directa** |
+| Verificación | `npm run db:status` (aplicadas/pendientes) y `npm run db:migrate`; ambos leen `DATABASE_URL` y nunca la imprimen. Si el pool rechaza DDL, usar la cadena directa de Neon en la misma variable |
 | Datos de prueba | se borran al terminar (§8.5) |
 
 ---
@@ -621,12 +630,55 @@ Regla: en la documentación y en los reportes **nunca** se pega contenido de men
 | **DNS mal apuntado tras cambio** | `Resolve-DnsName [DOMINIO]` | corregir registro; recordar TTL y caché local |
 | **`dist` publicado incompleto** | comparar número de HTML con el manifiesto | republicar (`§5`) desde el mismo artefacto |
 | **Sitio indexado con `[PENDIENTE]`** | Search Console → retirar URLs | restaurar `noindex` (§9 inverso) y pedir retirada |
+| **Fuga de `CRON_SECRET`** (cron invocado por terceros) | revisar logs de Vercel de `/api/cron/maintenance` y rotar el secreto | rotación inmediata (§18.1) |
+| **Fuga de `IP_HASH_PEPPER`** (se pueden reconstruir buckets) | rotar el pepper | rotación inmediata (§18.2); efecto: se reinician los contadores de rate limit |
+| **Fuga de `DATABASE_URL`/`RESEND_API_KEY`** | revocar en el proveedor y rotar | rotación inmediata (§18.3) y revisión de accesos |
 
 Toda intervención se registra (hora, causa, acción, resultado) y se revisa en la siguiente retroalimentación del equipo.
 
 ---
 
-## 18. Supuestos y pendientes de este documento
+## 18. Rotación de secretos (fuga o sospecha)
+
+Se ejecuta **de inmediato** si un secreto aparece en un log, en una captura, en un chat, en un PR o en cualquier archivo versionado. La rotación es de minutos y no requiere republicar el frontend.
+
+### 18.1 `CRON_SECRET`
+
+1. Generar un valor nuevo de ≥ 32 bytes aleatorios (gestor de contraseñas o `openssl rand -base64 48`). **No** reutilizar el anterior.
+2. Vercel → *Settings → Environment Variables → Production* → editar `CRON_SECRET`.
+3. Redesplegar las funciones (`vercel deploy --prod`) para que la nueva variable esté activa. Una variable cambiada no afecta a un despliegue ya publicado.
+4. Verificar:
+   - `GET /api/cron/maintenance` **sin** cabecera → `401`.
+   - `GET /api/cron/maintenance` con `Authorization: Bearer <nuevo>` → `200` con contadores.
+   - `GET /api/health` → `200` con `db: up`.
+5. Confirmar que el cron de Vercel sigue ejecutándose (Vercel inyecta el `Bearer` con la variable vigente): al día siguiente debe haber una ejecución registrada con `200`.
+6. Anotar en el registro de incidentes: fecha, motivo, quién y ventana de exposición. **Nunca** pegar el valor.
+
+### 18.2 `IP_HASH_PEPPER`
+
+1. Generar el valor nuevo y actualizarlo en Vercel (Production).
+2. Redesplegar las funciones.
+3. Efecto esperado y aceptado: los buckets `ip:<hmac>` existentes quedan huérfanos y **el rate limit se reinicia** (ventana ≤ 1 h). No se borran filas: se purgan solas al expirar.
+4. Verificar `POST /api/contact` desde el formulario (o `curl`) → `200`, y que el envío repetido rápido devuelve `429`.
+5. Verificar `/api/health` → `200` con `db: up`.
+
+### 18.3 Otros secretos
+
+| Secreto | Proveedor | Rotación | Efecto |
+|---|---|---|---|
+| `DATABASE_URL` | Neon | nueva contraseña del rol y actualizar la cadena en Vercel | reconectar funciones; sin pérdida de datos |
+| `RESEND_API_KEY` | Resend | revocar la clave y crear otra | los envíos usan la nueva; el cron reintenta los pendientes |
+| `CONTACT_TO_EMAIL` | — (dato personal) | cambiar en Vercel | sólo cambia el destino de la notificación |
+
+### 18.4 Higiene tras cualquier rotación
+
+- Ejecutar el smoke mínimo: `/api/health` (`200`, `db: up`), `POST /api/contact` válido e inválido (`200` / `422`), `/` del sitio (`200`).
+- Revisar que ningún secreto quedó en `.env` compartido, historial de Git, capturas o documentación (`git log -p` sobre los archivos tocados).
+- Registrar el cierre del incidente en la checklist del release vigente.
+
+---
+
+## 19. Supuestos y pendientes de este documento
 
 | ID | Supuesto / pendiente | Impacto |
 |---|---|---|
