@@ -317,3 +317,44 @@
 | O-05 | El menú móvil se usa hasta 768 px; el diseño lo fija hasta 1024 px (A11Y-STR-06/MENU-07). La navegación horizontal cabe sin desbordamiento a 768-1023 px |
 | O-06 | Sin ayuda asociada (`aria-describedby`) en correo y consentimiento, y sin `autocomplete`/`inputmode` en los campos `reason` y `serviceId` (`04-formulario` §1.1–1.2) |
 | O-07 | Detalles de composición: contenedor máximo 1024 px (diseño: 1200 px); en el inicio las tarjetas usan `<h2>` bajo un `<h2>` de sección; el resumen de errores usa `<p>` en lugar de `<h2 tabindex="-1">`; el `aria-current` de la miga de pan va en un `<span>`; `z-index: 100` fuera de la escala de tokens |
+
+---
+
+## Estado tras el ciclo 2 de regresión
+
+**Commit verificado:** `dd81355` · **Fecha:** 2026-12-13 · **Informe:** [`03-regresion-ciclo2.md`](./03-regresion-ciclo2.md)
+**Resumen:** 0 bloqueantes · 0 altos · **5 medios** · **7 bajos** + 4 hallazgos nuevos menores. Veredicto: **APROBADO CON OBSERVACIONES**.
+Leyenda: **C** = corregido y verificado · **P** = persiste · **P\*** = persiste parcialmente (parte del criterio corregido) · **R** = regresión · **NV** = no verificable.
+
+| ID | Sev. | Estado | Nota del ciclo 2 |
+|---|---|---|---|
+| QA-001 | High | **C** | Clave estable por envío + `AbortController` 10 s; reintento con la misma clave duplicado en API → `duplicate:true`, 1 fila |
+| QA-002 | Medium | **C** (código) | Guardias de `STRICT_CONTENT=1` operativas; el artefacto por defecto sigue con `action` relativa hasta configurar `VITE_API_BASE_URL` (condición de release) |
+| QA-003 | Medium | **C** | Honeypot fuera de pantalla; el diseño v1.1 admite la técnica |
+| QA-004 | Medium | **C** | Una sola `role="alert"` en todos los estados medidos |
+| QA-005 | Medium | **P\*** | 4 de 9 mensajes del catálogo coinciden literalmente; `reason`, `message`, `consent`, `email:invalid_format` y `name:invalid_characters` divergen; el resumen no usa `<h2>` + "Hay N campos…" |
+| QA-006 | Medium | **P\*** | `aria-busy` y `role="status"` corregidos; los campos no pasan a `readonly` |
+| QA-007 | Medium | **C** (comportamiento) **P\*** (texto) | Cuenta atrás, bloqueo y anuncio de rehabilitación funcionan; el microcopy no es el del catálogo y la cuenta atrás no va en el botón de envío |
+| QA-008 | Medium | **P\*** | "Reintentar" añadido; **0 `mailto:`** y el error de red sigue usando el texto de `503` |
+| QA-009 | Medium | **P\*** | `<h1>` conservado, nombre y aviso de duplicado; falta la fecha/hora (`<time>`) |
+| QA-010 | Medium | **C** | `transition: none` durante el cambio de tema; color final inmediato en ambos sentidos |
+| QA-011 | Medium | **C** | 105,58 KB gzip de JS inicial frente al presupuesto revisado de 110 KB; `zod` fuera de todos los chunks |
+| QA-012 | Medium | **P** | `npm audit`: 12 hallazgos (3 high, 2 critical); riesgo real bajo y evaluado (rutas fijas, sin `useNavigate`/`redirect`, críticos en tooling) |
+| QA-013 | Medium | **C** | `smoke` valida la forma de `health` y falla si el API responde con otro contrato |
+| QA-014 | Low | **C** | `aria-required` en los 5 campos obligatorios |
+| QA-015 | Low | **P** | "Motivo" sigue siendo `<select>` |
+| QA-016 | Low | **C** | CV en la cabecera de escritorio |
+| QA-017 | Low | **P** | "Ver caso de estudio" sin nombre accesible distinguible |
+| QA-018 | Low | **P\*** | Tema, menú, casilla, CV y envío ≥ 24/44 px; enlaces del pie a 17 px |
+| QA-019 | Low | **P\*** | Icono de alerta presente; el campo no cambia a borde 2 px |
+| QA-020 | Low | **C** | JSON-LD con `image` y `<` escapado; `sameAs` queda por contenido |
+| QA-021 | Low | **P** | Retrato sigue siendo `[PENDIENTE: fotografía]` sin `<img alt>` |
+| QA-022 | Low | **P** | Los parámetros de preselección no se limpian de la URL |
+| QA-023 | Low | **C** | Dos `theme-color` (claro/oscuro) |
+| O-03 | Low | **C** | Etiqueta constante "Tema oscuro" + `aria-pressed` |
+| QA-024 | Low | **Nuevo** | `role="status"` con `aria-live="assertive"` contradice la regla del diseño para el aviso de `429` |
+| QA-025 | Low | **Nuevo** | Copy técnico visible: "Reintento con la misma clave de envío." |
+| QA-026 | Low | **Nuevo** | El gate estricto solo busca `[PENDIENTE]` en `/` y `/contacto/`; los placeholders en JSX (`sobre-mi`, casos de estudio) no los detecta ningún gate |
+| QA-027 | Low | **Nuevo** | La CSP deriva el host del API de `SITE_DOMAIN` y `verify:build` no lo contrasta con `VITE_API_BASE_URL` |
+
+Los 23 defectos y 13 hallazgos de revisión se conservan arriba como histórico; este cuadro es el estado vigente.
