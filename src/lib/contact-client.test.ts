@@ -41,6 +41,7 @@ describe('submitContact', () => {
       ok: true,
       duplicate: false,
       submissionId: 'uuid-1',
+      receivedAt: '2026-12-13T00:00:00Z',
     })
   })
 

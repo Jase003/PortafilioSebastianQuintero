@@ -20,7 +20,7 @@ export interface ServerFieldIssue {
 }
 
 export type SubmitResult =
-  | { ok: true; duplicate: boolean; submissionId: string }
+  | { ok: true; duplicate: boolean; submissionId: string; receivedAt: string }
   | { ok: false; kind: 'validation'; errors: ServerFieldIssue[] }
   | { ok: false; kind: 'rate_limited'; retryAfterSeconds: number }
   | { ok: false; kind: 'server'; code: string }
@@ -73,6 +73,7 @@ export async function submitContact(
         ok: true,
         duplicate: data.data.duplicate,
         submissionId: data.data.submissionId,
+        receivedAt: data.data.receivedAt,
       }
     }
 

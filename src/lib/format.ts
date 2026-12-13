@@ -11,3 +11,12 @@ export function formatDate(value: string): string {
 export function formatYear(year: number): string {
   return new Intl.NumberFormat('es-CO', { useGrouping: false }).format(year)
 }
+
+export function formatDateTime(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('es-CO', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+  }).format(date)
+}

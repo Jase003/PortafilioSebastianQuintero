@@ -5,6 +5,7 @@ import { Container } from '@/components/ui/Container'
 import { privacyPolicy } from '@/content/privacy'
 import { getRouteMeta } from '@/content/route-meta'
 import { services } from '@/content/services'
+import { formatDateTime } from '@/lib/format'
 import { createIdempotencyKey, submitContact } from '@/lib/contact-client'
 import {
   limits,
@@ -75,8 +76,8 @@ export default function ContactPage() {
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
   const [serverCode, setServerCode] = useState<string>('')
   const [retrySeconds, setRetrySeconds] = useState(0)
-  const [attempts, setAttempts] = useState(0)
   const [duplicateNotice, setDuplicateNotice] = useState(false)
+  const [submittedAt, setSubmittedAt] = useState('')
 
   const nameRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
@@ -164,7 +165,6 @@ export default function ContactPage() {
     setErrors([])
     setStatus('submitting')
     setServerCode('')
-    setAttempts((value) => value + 1)
 
     idempotencyKey.current ??= createIdempotencyKey()
 
@@ -186,6 +186,7 @@ export default function ContactPage() {
     if (result.ok) {
       idempotencyKey.current = null
       setDuplicateNotice(result.duplicate)
+      setSubmittedAt(result.receivedAt)
       setStatus('success')
       return
     }
@@ -251,6 +252,11 @@ export default function ContactPage() {
                   ? 'Tu mensaje ya se había recibido; no lo enviamos de nuevo. Responderé al correo que indicaste.'
                   : `Gracias${firstName ? `, ${firstName}` : ''}. Revisaré tu mensaje y responderé al correo que indicaste.`}
               </p>
+              {submittedAt ? (
+                <p className="mt-2 font-mono text-xs text-ink-muted">
+                  Recibido el {formatDateTime(submittedAt)}
+                </p>
+              ) : null}
               <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
                 <Link to="/">Volver al inicio</Link>
                 <Link to="/proyectos/">Ver proyectos</Link>
@@ -348,6 +354,7 @@ export default function ContactPage() {
                     value={draft.name}
                     onChange={(event) => update('name', event.target.value)}
                     autoComplete="name"
+                    readOnly={isSubmitting}
                     required
                     aria-required="true"
                     maxLength={limits.nameMax}
@@ -379,6 +386,7 @@ export default function ContactPage() {
                     value={draft.email}
                     onChange={(event) => update('email', event.target.value)}
                     autoComplete="email"
+                    readOnly={isSubmitting}
                     required
                     aria-required="true"
                     maxLength={limits.emailMax}
@@ -469,6 +477,7 @@ export default function ContactPage() {
                     required
                     aria-required="true"
                     rows={7}
+                    readOnly={isSubmitting}
                     minLength={limits.messageMin}
                     maxLength={limits.messageMax}
                     aria-invalid={errorFor('message') ? true : undefined}
@@ -546,7 +555,6 @@ export default function ContactPage() {
                   </button>
                   <p className="text-xs text-ink-muted">
                     Sin JavaScript, el formulario también se envía y confirma.
-                    {attempts > 1 ? ' Reintento con la misma clave de envío.' : ''}
                   </p>
                 </div>
               </div>
