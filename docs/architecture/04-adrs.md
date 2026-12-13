@@ -1,10 +1,12 @@
 # 04 · Registro de decisiones de arquitectura (ADRs)
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.2 · **Fecha:** 2026-12-13
 **Autor:** `arquitecto` · **Estado global:** propuesto — pendiente de validación por `lead` y `revisor`.
 **Convención:** estado `propuesto` → `aceptado` (tras validación) → `reemplazado por ADR-xxx`.
 
 > **Revisión 1.1 (2026-12-13).** Con la implementación cerrada, se añade **ADR-015** (presupuesto de JS) y se **enmiendan** ADR-002, ADR-005, ADR-006, ADR-007, ADR-008, ADR-010, ADR-011, ADR-013 y ADR-014 con una nota fechada. Las enmiendas **no cambian la decisión original**: registran cómo se materializó y corrigen afirmaciones que la implementación desmintió (peso de `zod`, `markdown-it`, `beasties`, `.htaccess`). No se reescribe el histórico.
+>
+> **Revisión 1.2 (2026-12-13).** Se añade **ADR-016** (Presentational and Container Components para las páginas de contenido) a petición del `lead` durante `feat/bento-glass-redesign`. No modifica ningún ADR anterior: no toca contratos de API, modelo de datos, CSP ni despliegue, y su presupuesto es de **no regresión** sobre las cifras medidas (CSS 6,6 KB gzip, JS 106,92 KB gzip, 235 pruebas), no un cambio de los presupuestos globales de ADR-014/ADR-015.
 
 | ADR | Título | Estado |
 |---|---|---|
@@ -23,6 +25,7 @@
 | 013 | Tema claro/oscuro sin FOUC con CSP estricta | propuesto |
 | 014 | Imágenes y fuentes optimizadas en build con presupuesto cerrado | propuesto |
 | 015 | Presupuesto de JS inicial de 110 KB gzip por ruta | propuesto |
+| 016 | Presentational and Container Components para las páginas de contenido | propuesto |
 
 ---
 
@@ -383,3 +386,104 @@
 - Negativas: menos holgura para funcionalidad futura en el inicio (RT-13); si el margen se agota, la conversación deja de ser "optimizar" y pasa a ser "cambiar de framework", que es una decisión de producto y arquitectura, no de implementación.
 - Trazabilidad: QA y `revisor` comparan la medición de cada release contra 110 KB y contra la tabla de `01-stack.md` §10.1.1.
 **Requisitos relacionados:** NFR-01, NFR-03, C-7, OB-03, ADR-001, ADR-002, ADR-014.
+
+---
+
+### ADR-016 — Presentational and Container Components para las páginas de contenido
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** el MVP está implementado, medido y en verde: 9 rutas, 235 pruebas, JS inicial 106,92 KB gzip y CSS 6,6 KB gzip. `docs/requirements/07-arquitectura-componentes.md` §1.1 documenta cinco problemas (P1–P5) sobre el árbol actual; este ADR fija el **cómo** (nombres, ubicación, límites y refuerzo), que ese documento deja explícitamente al `arquitecto`. Cada página de ruta concentra hoy cuatro responsabilidades en un solo archivo: leer contenido (`@/content/**`), derivar datos (orden, filtros, `slug` → proyecto, anterior/siguiente, primer nombre), decidir documento (`Seo`, `JsonLd`, `noindex`) y construir todo el árbol JSX con sus cadenas de utilidades. Síntomas concretos:
+
+| Síntoma (requisito) | Evidencia | Coste |
+|---|---|---|
+| P1 · Página = datos + estado + presentación | `ContactPage.tsx` 614 líneas (máquina de estados, 4 `useEffect`, 10 `useRef`, validación, envío y formulario); `HomePage.tsx` 222 (contenido + JSON-LD + 4 secciones); `ProjectDetailPage.tsx` 131; `ProjectsPage.tsx` 96; `AboutPage.tsx` 112; `ServicesPage.tsx` 109 | Ningún bloque es reutilizable ni testeable por sí mismo; para cambiar una tarjeta hay que leer la página entera |
+| P2 · Cadenas de clases repetidas | H1 de página ×7; *eyebrow* ×10 en 9 archivos; clase de campo ×5 con `w-full` duplicado dentro de la misma cadena; mensaje de error ×6; superficie de tarjeta ×7 en 5 archivos; espaciado de sección ×4; píldora de disponibilidad ×2; enlace de CV ×2 | Cada ajuste visual se aplica N veces y alguna copia queda atrás: es la causa directa de la deriva (badges a `px-2.5`, `px-3` y `text-[11px]` para el mismo concepto) |
+| P3 · CSS muerto o duplicado | `.glass-surface` con 4 bloques de *fallback* y override de impresión, **0 usos en TSX**; `input[aria-invalid]` declarado dos veces; reset de tokens de impresión repetido para `:root` y `[data-theme='dark']`; `.item-menu` con `padding: auto` (declaración inválida); `.lift { transition: all }` | Peso y complejidad sin beneficio; una regla muerta puede "resucitar" con un cambio futuro |
+| P4 · Mapeos de presentación duplicados | `typeLabel` en `ProjectCard` ("Académico") y en `ProjectDetailPage` ("Proyecto académico"); etiquetas de campo junto al microcopy de error en `ContactPage` | Dos verdades para el mismo concepto; el refactor debe conservar ambas cadenas, no unificarlas |
+| P5 · Red de seguridad acoplada a la página | `ContactPage.a11y.test.tsx` monta la página completa; `ProjectCard.test.tsx` prueba un componente que hoy importa el tipo `Project` y `formatYear`; no hay pruebas de hero, Bento ni tarjeta de servicio | Un refactor de presentación solo puede validarse "a ciegas" contra la página |
+
+Requisitos que lo justifican: NFR-07 y OB-04 (editar contenido en < 30 min sin tocar lógica de componentes), RG-06 y RG-08, NFR-02, ADR-008 (contenido tipado), ADR-015 (presupuesto de JS), C-8, y los criterios AC-ARQ-01…AC-ARQ-17 de `07`.
+
+**Precisión obligatoria:** este sitio **no hace fetching**. "Contenedor" aquí significa *resolver datos, metadatos y estado de una página y decidir qué se renderiza*, no cargar datos remotos. Por eso ningún contenedor introduce `useEffect` de carga ni estado de servidor.
+
+**Decisión:** se adopta el patrón **Presentational and Container Components** con límites verificables por ruta.
+
+1. **Contenedor = página con datos.** Un archivo `src/pages/<ruta>/<Ruta>PageContainer.tsx` por ruta, `export default`, exactamente **7**: `HomePageContainer`, `ProjectsPageContainer`, `ProjectDetailPageContainer`, `ServicesPageContainer`, `AboutPageContainer`, `ContactPageContainer`, `PrivacyPageContainer`. Es el **único** lugar del frontend que:
+   - importa `@/content/**` como valor;
+   - deriva datos (orden, filtros, `slug` → proyecto, anterior/siguiente, primer nombre, rutas de CTA);
+   - lee la ruta (`useParams`, `useSearchParams`);
+   - decide documento y SEO (`Seo`, `JsonLd`, `noindex`, canonical);
+   - orquesta envío, validación, microcopy, refs, ids y `aria-*` del formulario.
+   **No contiene un solo `className`**: su JSX solo compone un fragmento, `Seo`/`JsonLd` y componentes presentacionales (AC-ARQ-03).
+   **Excepción declarada:** `/contacto/gracias/` y `404` **no se separan** (`Won't` en `07` §3.4/§3.7): no resuelven datos ni estado. Siguen siendo `ThanksPage.tsx` y `NotFoundPage.tsx`, pueden usar `Seo` y `@/content/site` para el título, no se les exige contenedor y **sí migran** sus botones a la primitiva `Button` (hoy usan `ButtonLink`, que se retira).
+2. **Presentacional = `src/components/sections/**` y `src/components/ui/**`.** Recibe **props tipadas** y no conoce el origen de los datos. Prohibido: importar como valor `@/content/**`, `@/lib/contact-client`, `@/lib/contact-validation`, `@/lib/theme`, `@/lib/seo`, `@/components/seo/**`, `@/pages/**`, `@/layouts/**`, `api/**`, `db/**`; leer `import.meta.env`; y usar cualquier hook de React (AC-ARQ-02 y `08` §3.0.7: hidratación SSG idéntica en servidor y cliente). El **estado de UI vive en el contenedor** y baja como prop controlada (`value` + `onChange`): por eso `ProjectsFilterBar` no guarda el filtro. Se admiten `import type` de `@/content/**` y `@/lib/**` y helpers puros de formato (`@/lib/format`). `react-router-dom` sí está permitido (`<Link>`/`<NavLink>`), porque perder la navegación cliente sería peor que la dependencia.
+   Dirección única de dependencias: **contenedor → `sections` → `ui`**. `ui` nunca importa `sections`.
+3. **Primitivas de estilo con variantes cerradas.** Los contratos de props, los valores permitidos y las **cadenas canónicas** son los de `docs/design/08-optimizacion-estilos.md` §3.1–§3.6 y se copian literalmente; este ADR fija la ubicación, la dirección de dependencias y la regla de cierre. **Añadir una variante o un estado exige enmienda de este ADR y de `08`**, no una prop nueva ni un `className` de color o tipografía. Cada cadena de clase es un **literal estático** o un valor de `Record<Variante, string>`: prohibido construir nombres de utilidad por concatenación (Tailwind no las generaría — R-ARQ-04).
+4. **No se crean contenedores por tarjeta ni por átomo.** `ProjectCard`, `ServiceCard` o `ContactForm` nunca leen contenido ni hacen `fetch`: reciben props. Si un bloque necesitara datos propios, deja de ser presentacional y sube al contenedor de su ruta.
+5. **Contrato de rutas intacto.** `src/routes.tsx` conserva rutas, orden y `lazy()`; solo cambian las rutas de import. El inicio sigue siendo **eager** (`entry`) para no alterar el LCP ni el code-splitting (ADR-015). URLs, HTML generado, metadatos, contrato de API, modelo de datos, CSP y despliegue **no se tocan**.
+6. **Shell y layout fuera de alcance.** `src/components/layout/**` se monta una vez en `RootLayout` y puede importar `@/content/site` y `@/content/profile`: es la única excepción declarada y no se propaga a `sections`/`ui`. Separar `Header` en contenedor de layout + nav es `Should` en `07` §3.4 y **no** forma parte del mínimo.
+7. **Sin dependencias nuevas y sin estado global.** Nada de `redux`/`zustand`, contexto de datos, ni librerías de composición: un contenedor por ruta y props.
+8. **Precondición de arranque:** el `lead` resuelve antes el WIP local del autor (`R-ARQ-05`: `HomePage.tsx`, `ProjectCard.tsx`, `base.css`, `content/profile.ts`, `content/projects/proyecto-academico-2.ts`). Sin eso no se toca ninguno de esos archivos.
+
+**Primitivas (una cadena de clase vive en exactamente un archivo):**
+
+| Archivo | Exporta | Contrato vinculante | Sustituye a |
+|---|---|---|---|
+| `ui/ButtonLink.tsx` | `ButtonLink` (navega: `<a>`/`<Link>`) y `Button` (ejecuta: `<button>`) | `08` §3.1: `variant: primary \| secondary \| secondary-toolbar \| quiet \| quiet-underline`; `size: sm \| md \| lg`; `arrow`, `external`, `download`, `blocked`, `loading` | `ButtonLink` actual, los 3 botones secundarios inline y el enlace de CV (`quiet-underline`) |
+| `ui/Card.tsx` | `Card` | `08` §3.2: props ortogonales `as`, `padding`, `tone`, `radius`, `lift`, `accent`, `clip`, `elevated`, `height`; el `Card` no es clicable | las 16 apariciones de superficie de tarjeta/panel/alerta/CTA |
+| `ui/Pill.tsx` | `Pill` | `08` §3.3: `tone: neutral \| accent \| status`; `size: xs \| sm \| md`; `surface`, `mono`, `dot`, `as` | tecnologías, "Destacado" y disponibilidad (con sus divergencias preservadas) |
+| `ui/Section.tsx` | `Section` | `08` §3.4: `as: section \| div`; `labelledBy`; `spacing: section \| page \| roomy`; `container` | `Container` + `<section aria-labelledby>` de todas las páginas |
+| `ui/SectionHeader.tsx` | `SectionHeader` | `08` §3.5: `eyebrow`, `title`, `as: h1 \| h2 \| h3`, `id`, `lead`, `level: page \| section \| compact`, `action` | `PageTitle` (×7), `Eyebrow` (×10) y el bloque título + entradilla + acción (×36) |
+| `ui/Field.tsx` | `Field` | `08` §3.6: `name`, `label`, `required`, `type`, `hint`, `error`, `size`, `layout`, `readOnly`, `ref`; el mensaje de error **se renderiza dentro** (no se exporta un `FieldError` aparte) | los 5 campos, 5 etiquetas, 2 ayudas y 6 mensajes de error de `ContactPage`/`ProjectsPage` |
+
+Se conservan `ui/Container.tsx` (composición interna de `Section`), `ui/ProjectCard.tsx` y `ui/ServiceIcon.tsx`. `ProjectCard` compone `Card` + `Pill` + `ButtonLink variant="quiet"` y recibe `project: Pick<Project, 'slug' | 'title' | 'summary' | 'year' | 'type' | 'featured' | 'technologies'>` (tipo importado con `import type`). El `className` se acepta **solo** para layout (spans de grid, `max-w-*`, `mt-*`, `order-*`); nunca para color, tipografía, radio o sombra.
+
+**Sinónimos documentales (no crear dos archivos):** los cortes presentacionales se nombran según `docs/requirements/07-arquitectura-componentes.md` §3.3–§3.4 (`HeroSection`, `ApproachSection`, `ProjectsFilterBar`, `ProjectCaseStudy`…); `docs/design/08` §5.2 usa `Hero`, `ApproachGrid`, `ProjectFilters`, `CaseStudySection` para el mismo corte. Se implementa **un solo** archivo por corte con el nombre del requisito y las props de `08` §5.2. El requisito 07 propone además `CvLink` y `FieldError`: quedan **absorbidos** por `ButtonLink variant="quiet-underline"` y `Field.error`, respectivamente.
+
+**Mapeos que NO se unifican (P4, AC-ARQ-05/AC-ARQ-13):** `typeLabel` de la tarjeta ("Académico") y del detalle ("Proyecto académico"), y las etiquetas "Correo" (resumen) frente a "Correo electrónico" (campo), se conservan como dos mapas o dos variantes explícitas. Unificarlos sería un cambio de contenido.
+
+**Alternativas consideradas:**
+
+| Alternativa | Por qué no (ahora) |
+|---|---|
+| **Solo hooks** (`useProjects`, `useContactForm` sin extraer JSX) | Resuelve la lectura de datos, no la duplicación de markup y clases: el archivo de 614 líneas sigue siendo la unidad y la tarjeta sigue sin poder probarse aislada. **Se adopta como complemento**, no como sustituto: la máquina de estados del formulario se extrae a `pages/contact/useContactSubmission.ts` **dentro del contenedor**, porque es orquestación, no presentación |
+| **Features por dominio** (`src/features/<dominio>/{ui,model,api}` con barril) | Mejor aislamiento y escala a blog/i18n, pero 7 rutas con un único consumidor cada una producen 7 carpetas, barriles y ceremonia de imports sin segundo consumidor. YAGNI. `sections/<ruta>/` es el subconjunto que se usa hoy y es compatible con una migración posterior a features |
+| **Componentes de servidor / RSC** | Eliminaría la hidratación de la página, pero exige runtime de servidor y soporte de RSC: Hostinger sirve estáticos y `vite-react-ssg` prerenderiza sin RSC (ADR-001, ADR-002). Cambiarlo es una decisión de framework y render, no de estructura de componentes |
+| **Dejar como está** | Coste inmediato 0 y riesgo 0, pero cada cambio visual paga la duplicación 7–10 veces y la edición de contenido se acerca a la lógica de componentes (RG-06). El coste de aplicar el patrón es acotado (mover JSX, sin tocar estilos) y se paga una sola vez |
+| **`pages/<ruta>/{Page.view.tsx, Page.tsx}`** (contenedor y vista en la misma carpeta) | Evita `components/sections`, pero deja el límite invisible: no se puede verificar por ruta de importación. La regla de ESLint es lo que mantiene el patrón en el tiempo, y necesita rutas de archivo distintas |
+
+**Consecuencias:**
+
+- **Positivas:**
+  - Una sola fuente de datos por ruta; el contenido sigue siendo el único punto de edición (ADR-008) y ninguna tarjeta vuelve a importar `@/content`.
+  - Las primitivas colapsan 7–10 copias de cada cadena: un ajuste de estilo se hace una vez y no se olvida en una página.
+  - Testabilidad: `ProjectCard` (ya existe), las secciones y las primitivas se prueban con props literales; el contenedor se prueba como integración de ruta.
+  - El límite es mecánico: si alguien vuelve a importar contenido desde `sections`/`ui`, `npm run lint` falla el build.
+  - El CSS no aumenta: Tailwind ya deduplica utilidades, así que el ahorro viene del código muerto y de no añadir reglas nuevas; la consolidación en primitivas no debe subir el CSS (`08` §4.5). La única clase nueva es `.nav-bar` (con las declaraciones reales de la cabecera) y el renombrado `.item-menu` → `.nav-item-active`, ambos con 0 píxeles de diferencia.
+- **Negativas:**
+  - ~25 archivos nuevos y un salto de indirección para leer una sección.
+  - Props pasamanos en páginas con 4–5 secciones; se acota a dos niveles (RT-14).
+  - Beneficio invisible para el visitante: es deuda técnica pagada a plazo, no una mejora de producto.
+  - Tentación de "aprovechar" para corregir desviaciones visuales existentes: prohibido en el mismo hito (RT-16).
+- **Riesgos y mitigación:**
+
+| ID | Riesgo | Prob. | Impacto | Mitigación |
+|---|---|---|---|---|
+| RT-14 | Props pasamanos: el contenedor pasa 10–15 props por sección | Alta | Bajo | Máximo **2 niveles** desde el contenedor; si se supera, se pasa un objeto de vista tipado (`ContactFormModel`) o se divide la sección. Prohibido introducir contexto de datos |
+| RT-15 | Sobre-abstracción: primitivas con variantes que solo usa un sitio | Media | Medio | Solo se extrae lo que aparece **≥ 3 veces byte a byte** o lo que el inventario de `07` §3.5 ya identifica; variantes cerradas; una prop nueva exige enmienda del ADR. `SectionHeader` no absorbe los `h2` de pie y aside (no son cabeceras de sección) |
+| RT-16 | Deriva visual al mover JSX (clases reordenadas, `className` "mejorado") | Alta | Alto | Se **copia literal** la cadena de clases; no se corrige ninguna desviación que cambie píxeles. Gate: AC-ARQ-05 (DOM normalizado sin `class`) + AC-ARQ-09 (capturas 9 rutas × 2 temas). Solo se limpia lo que `08` §4.2 demuestra con 0 píxeles (`padding: auto`, regla de error duplicada, `.glass-surface` sin uso, `.nav-bar`/`.nav-item-active`); `text-[11px]` y `px-2.5` se preservan como variantes o deuda registrada (F-02, F-04) |
+| RT-17 | Pruebas: imports rotos al renombrar páginas y pérdida de cobertura | Alta | Medio | Renombrar es mecánico (`routes.tsx`, `ContactPage.a11y.test.tsx` → `ContactPageContainer.a11y.test.tsx`); las aserciones no cambian y `ProjectCard`/`ThemeToggle` conservan nombre y API. Total ≥ **235** pruebas y 0 `skip`/`only` |
+| RT-18 | Presupuesto: un import de contenido acaba en el chunk de una sección, o el inicio deja de ser eager | Media | Medio | Regla de ESLint en CI; `routes.tsx` mantiene el import eager del inicio y ningún `lazy()` nuevo; medición por ruta al cerrar el hito |
+| RT-19 | Deriva documental de nombres (requisito 07 usa `HeroSection`/`ProjectsFilterBar`/`CvLink`/`FieldError`; diseño 08 usa `Hero`/`ProjectFilters` y absorbe `CvLink`/`FieldError`) | Alta | Bajo | Tabla de sinónimos en este ADR: **un solo archivo por corte**, con el nombre del requisito y las props de `08` §5.2; `CvLink` = `ButtonLink variant="quiet-underline"`, `FieldError` = `Field.error`. `diseno` y `producto` alinean sus inventarios en la siguiente revisión, sin cambio de código |
+
+**Presupuesto y criterio de "listo"** (no-regresión; los presupuestos globales de ADR-014/ADR-015 no cambian):
+
+1. `npm run ci` en verde, incluida la nueva regla de límites en `npm run lint`.
+2. **CSS ≤ 6,6 KB gzip** (objetivo `08` §4.5: ≤ 6,4 KB) y **JS inicial ≤ 106,92 KB gzip** con techo duro de 110 KB (ADR-015). Si un cambio del refactor supera la referencia, se revierte ese cambio, no se sube el número.
+3. **≥ 235 pruebas** en verde, 0 `skip`/`only`, ninguna eliminada.
+4. Existen exactamente **7 contenedores** `*PageContainer.tsx` con **0 `className`**; `sections`/`ui` no contienen contenedores.
+5. En `src/components/{sections,ui}` solo aparecen `import type` de `@/content` y `@/lib`; ninguna referencia a `import.meta.env` ni llamada a hooks de React (regla `no-restricted-syntax` sobre `MetaProperty[meta.name='import']` y `CallExpression[callee.name=/^use[A-Z]/]`).
+6. Paridad de producto según AC-ARQ-05 y AC-ARQ-06: texto, estructura semántica, `aria-*`/`id` y `<head>` equivalentes al normalizar `class`; `verify:build` en verde; **90 capturas** (9 rutas × 2 temas × 320/360/768/1024/1440 px, con `prefers-reduced-motion: reduce`) y 4 PDF de impresión según `08` §2.2. Las imágenes se comparan fuera del repositorio (no se comitean) y `qa` archiva en `docs/qa/` el **registro** de la comparación (commit base, fecha, método, resultado 0 píxeles), no los binarios.
+7. WIP del autor resuelto antes del primer cambio (R-ARQ-05).
+
+**Requisitos relacionados:** REQ-01…REQ-12, NFR-01, NFR-02, NFR-03, NFR-07, OB-04, RG-06, RG-08, C-8, ADR-008, ADR-009, ADR-015, `docs/requirements/07-arquitectura-componentes.md` (P1–P5, AC-ARQ-01…AC-ARQ-17, M-ARQ-01…M-ARQ-09).

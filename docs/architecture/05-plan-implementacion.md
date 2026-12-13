@@ -1,10 +1,12 @@
 # 05 · Plan de implementación
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.2 · **Fecha:** 2026-12-13
 **Autor:** `arquitecto` · **Estado:** propuesto
 **Uso:** `lead` lo usa para secuenciar y comitear; `frontend`, `backend` y `devops` para saber qué construir y en qué orden; `qa` para saber qué verificar en cada hito.
 
 > **Revisión 1.1 (2026-12-13).** Cambian criterios de "listo", no el orden de los hitos: (1) presupuesto de JS inicial **110 KB gzip por ruta** (ADR-015); (2) H5 verifica presupuestos de tiempo 9/2/8 s, `POLICY_VERSION`, precedencia de IP, rate limit de salud, catch-all `/api/*` y correo degradado; (3) H8 mide y anota el presupuesto con el artefacto real. La implementación de `feat/portfolio-mvp` ya cubre estos criterios; la revisión los hace verificables para `qa` y `revisor`.
+>
+> **Revisión 1.2 (2026-12-13).** Se añade **H10** (refactor presentacional y optimización de estilos, ADR-016) como hito **posterior** a H9. El orden H0–H9 **no cambia** y ninguno de sus gates se relaja: H10 es un hito de deuda técnica con presupuesto de **no regresión** sobre las cifras medidas (CSS 6,6 KB gzip, JS 106,92 KB gzip, 235 pruebas) y sin cambio visual.
 
 ---
 
@@ -133,6 +135,22 @@
 | **Listo cuando** | Release publicada con smoke tests en verde; rollback ejecutado en ensayo; monitor alertando; runbook de purga y derechos del titular documentado; ensayo de edición de proyecto cronometrado y registrado |
 | **Cubre** | OB-01, OB-04, OB-05, NFR-08, REQ-12 (operación) |
 
+### H10 — Refactor presentacional y optimización de estilos (post-MVP, sin cambio visual)
+
+Hito de deuda técnica derivado de `docs/requirements/07-arquitectura-componentes.md`; se ejecuta **después** de H9 y no altera el orden ni los gates de H0–H9.
+
+| Aspecto | Detalle |
+|---|---|
+| **Objetivo** | Separar contenedor y presentación en las 7 rutas con datos y eliminar duplicación de clases y CSS muerto, **sin cambiar el producto** (ADR-016) |
+| **Alcance** | `src/pages/*PageContainer.tsx` (7), `src/components/sections/**`, `src/components/ui/{ButtonLink,Card,Pill,Section,SectionHeader,Field}.tsx`, `src/routes.tsx` (solo rutas de import), `src/styles/{base,tokens,print}.css`, `src/main.tsx` (orden de imports de CSS), `src/components/layout/Header.tsx` (solo cambio de clase `.nav-bar`/`.nav-item-active`, sin separar el componente) y `eslint.config.js` (regla de límites). `ThemeToggle` no se toca; `ThanksPage` y `NotFoundPage` **no** se separan pero migran sus botones a la primitiva |
+| **Precondición** | El `lead` resuelve el WIP local del autor (R-ARQ-05: `HomePage.tsx`, `ProjectCard.tsx`, `base.css`, `content/profile.ts`, `content/projects/proyecto-academico-2.ts`) antes del primer cambio |
+| **Construye** | Orden de `08` §6.1, un commit por paso: **0** baseline (capturas + `git rev-parse HEAD` + gzip); **1** limpieza CSS sin tocar TSX (mover `@media print` a `print.css`, borrar `.glass-surface` y sus fallbacks, regla de error duplicada, `--glass-bg`, `padding: auto`, declaraciones sobrescritas de `.mobile-menu`); **2** `.nav-bar` + `.nav-item-active` y consumo de `--duration-*`; **3** primitivas y migración del inicio; **4** migración de Proyectos → Servicios → Sobre mí → Detalle → Gracias/Privacidad/404; **5** `Field` + corte de `ContactForm` y del resto de cortes presentacionales; **6** gates. Además: renombrado a `*PageContainer.tsx` con actualización de `routes.tsx` y de `ContactPage.a11y.test.tsx` → `ContactPageContainer.a11y.test.tsx`, y regla ESLint de límites (imports y hooks) |
+| **Listo cuando** | AC-ARQ-01…AC-ARQ-17 verificados con evidencia: `npm run ci` en verde y `npm run smoke` en verde o declarado no verificable con motivo (S-ARQ-10); **7 contenedores** `*PageContainer.tsx` con **0 `className`** y **0** contenedores en `sections`/`ui`; en `components/{sections,ui}` solo `import type` de `@/content` y `@/lib`, sin `import.meta.env` y sin hooks; **CSS ≤ 6,6 KB gzip** (objetivo ≤ 6,4) y **JS inicial ≤ 106,92 KB gzip** (techo 110) medidos sobre `dist/`; **≥ 235 pruebas**, 0 `skip`/`only`; AC-ARQ-05 (DOM normalizado sin `class` idéntico) y AC-ARQ-06 (`verify:build` y metadatos); **90 capturas** (9 rutas × 2 temas × 320/360/768/1024/1440 px con `prefers-reduced-motion: reduce`) y 4 PDF de impresión comparados con 0 píxeles, con el registro archivado en `docs/qa/` (los binarios no se comitean); `package.json` y lockfile sin altas |
+| **No incluye** | Cambios de estilo, copy, metadatos, contrato de API, modelo de datos, CSP ni despliegue; separar `Header` (`Should` en `07` §3.4); añadir la sección 2×2 de servicios al inicio (`R-ARQ-12` la registra como deriva documental); y los defectos que cambiarían píxeles y `08` §1.3 deja fuera (F-01 cabecera no cápsula, F-02/F-03/F-04 densidades y radios, F-05 `accent-[…]`, F-08 `⚠` frente a icono, F-10 borde de 2 px) |
+| **Cubre** | NFR-07, OB-04, RG-06, RG-08; mantiene NFR-01/NFR-02/NFR-03 por no regresión |
+| **Depende de** | H0–H9 cerrados; ADR-016 aceptado; WIP resuelto; `diseno` confirma que el refactor no reinterpreta valores |
+| **Riesgo** | Deriva visual (R-ARQ-03, RT-16), clases dinámicas no generadas (R-ARQ-04), props pasamanos (RT-14), imports rotos en pruebas (RT-17), pérdida de texto al unificar mapeos (R-ARQ-07) |
+
 ---
 
 ## 3. Mapeo historias → hitos
@@ -209,6 +227,11 @@ feat(contact): wire accessible contact form with error mapping
 feat(seo): add per-route metadata open graph sitemap and json-ld
 perf(a11y): close lighthouse accessibility and performance gates
 chore(release): add rollback runbook and smoke tests
+# H10 — refactor sin cambio visual (ADR-016); se ejecuta después de H9
+refactor(ui): extract section, header, card, pill and button primitives
+refactor(pages): split route containers from presentational sections
+chore(lint): enforce presentational import boundaries
+style(css): remove dead rules and give nav glass an owner
 ```
 
 Regla: no se comitea un hito sin sus gates en verde (AGENTS.md, pre-commit check).
@@ -225,6 +248,8 @@ Regla: no se comitea un hito sin sus gates en verde (AGENTS.md, pre-commit check
 | DNS del dominio no permite `api.[DOMINIO]` ni registros de correo | H5, H9 | Usar `*.vercel.app` (ampliando `connect-src`/`form-action`) y Brevo como correo |
 | `.htaccess` no soportado como se espera | H0 | Mover cabeceras/redirecciones a Cloudflare Transform Rules; el HTML no cambia |
 | Pulido visual antes de contenido | H1–H4 | Orden fijo: contenido (H2) antes de UI que lo consume; `revisor` valida |
+| El refactor de H10 se convierte en cambio visual encubierto | H10 | Copia literal de clases; prohibido corregir desviaciones previas; gate de paridad (diff normalizado de HTML + capturas) y `qa` como árbitro |
+| Divergencia de nombres entre `07` (requisito) y `08` (diseño): `HeroSection`/`Hero`, `ProjectsFilterBar`/`ProjectFilters`, `CvLink`/`quiet-underline`, `FieldError`/`Field.error` | H10 | Tabla de sinónimos en ADR-016: un archivo por corte, nombre del requisito y props de `08` §5.2; `diseno` y `producto` alinean inventarios sin cambio de código |
 
 ---
 
