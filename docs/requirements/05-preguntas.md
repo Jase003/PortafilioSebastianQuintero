@@ -95,6 +95,18 @@ Registradas por el `lead` al resolver preguntas abiertas durante la construcció
 | D-25 | El dominio de la CSP se resuelve en **postbuild** desde `SITE_DOMAIN` o `VITE_SITE_URL`; canónico **sin `www`** | Elimina un paso manual y un fallo de release | `.htaccess`, release |
 | D-26 | `npm audit` no bloqueante en CI y **bloqueante en la checklist de release** | No detener el desarrollo por CVE sin parche, sin bajar la exigencia de publicación | CI, release |
 
+### Ciclo correctivo 1 (QA + revisor)
+
+| ID | Decisión | Motivo | Impacto |
+|---|---|---|---|
+| D-27 | Presupuesto de JS inicial: **110 KB gzip por ruta** (medido 105,5 KB: vendor 95,5 + app 10,0) | El suelo de React 19 + router 6 + runtime SSG no baja más sin cambiar de framework; ADR-015 | Arquitectura, CI, release |
+| D-28 | Riesgo de `npm audit` aceptado: `react-router` 6 (high) en producción y críticos en tooling de test | Sitio estático con rutas fijas y sin loaders de usuario; los críticos no se ejecutan en runtime; se revisa al migrar a React Router 7 | Release, dependencias |
+| D-29 | Deadline total por petición del API: **9 s contacto, 2 s health, 8 s cron** | Evita superar `maxDuration` y devolver un 500 opaco | API, contratos |
+| D-30 | `POLICY_VERSION` **opcional**: si existe y no coincide, `422` en `policyVersion` | Permite exigir la versión vigente sin acoplar el API al contenido | API, formulario |
+| D-31 | `/api/health` con rate limit de **60/min por IP** y fail-open | Protege el endpoint sin afectar a monitores cada 3–5 min | API, operación |
+| D-32 | Catch-all `/api/*` → `404 not_found` del contrato, con CORS y `Vary` | Cierra la divergencia con el contrato | API |
+| D-33 | El `noindex` global se mantiene hasta que el contenido real pase `STRICT_CONTENT=1` | No indexar un portafolio con placeholders | `.htaccess`, release |
+
 ---
 
 ## 4. Protocolo de cambios
