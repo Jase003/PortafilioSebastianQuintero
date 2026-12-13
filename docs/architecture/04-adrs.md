@@ -1,0 +1,335 @@
+# 04 · Registro de decisiones de arquitectura (ADRs)
+
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.0 · **Fecha:** 2026-12-13
+**Autor:** `arquitecto` · **Estado global:** propuesto — pendiente de validación por `lead` y `revisor`.
+**Convención:** estado `propuesto` → `aceptado` (tras validación) → `reemplazado por ADR-xxx`.
+
+| ADR | Título | Estado |
+|---|---|---|
+| 001 | Frontend React + Vite + TypeScript + Tailwind compilado a estáticos | propuesto |
+| 002 | Prerender por ruta (SSG) y 404 reales sobre hosting estático | propuesto |
+| 003 | API Node.js serverless en Vercel frente a PHP/MySQL en Hostinger | propuesto |
+| 004 | PostgreSQL serverless (Neon) frente a MySQL gestionado de Hostinger | propuesto |
+| 005 | Despliegue en `public_html` con `.htaccess`, releases y rollback | propuesto |
+| 006 | Antispam sin CAPTCHA (honeypot + tiempo + rate limit) | propuesto |
+| 007 | Contrato compartido con Zod; OpenAPI como espejo documental | propuesto |
+| 008 | Contenido tipado en `src/content` validado en build | propuesto |
+| 009 | Accesibilidad WCAG 2.2 AA como requisito arquitectónico | propuesto |
+| 010 | Gestión de secretos y configuración por entorno | propuesto |
+| 011 | Correo transaccional por HTTP API (Resend) desacoplado del guardado | propuesto |
+| 012 | Retención de 12 meses, minimización y purga automatizada | propuesto |
+| 013 | Tema claro/oscuro sin FOUC con CSP estricta | propuesto |
+| 014 | Imágenes y fuentes optimizadas en build con presupuesto cerrado | propuesto |
+
+---
+
+### ADR-001 — Frontend React + Vite + TypeScript + Tailwind compilado a estáticos
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** el autor domina React y pide explícitamente React + Vite + TS + Tailwind. El sitio es de 7 rutas públicas, sin sesión, sin datos en tiempo real y con contenido que cambia pocas veces al año. El hosting destino sólo sirve archivos estáticos (restricción C-3) y el presupuesto es 0 (R-02).
+**Decisión:** una aplicación React 19 + Vite 7 + TypeScript `strict` + Tailwind 4, compilada a un artefacto estático (`dist/`) que se publica en Hostinger. Sin servidor de aplicaciones, sin estado de servidor, sin framework meta.
+**Alternativas consideradas:**
+- *Next.js (SSR/ISR)*: descartado. Exige runtime Node; Hostinger no lo ofrece y añadir un proveedor de hosting para el frontend contradice la decisión de publicar estáticos.
+- *Astro*: excelente para contenido, pero el stack está fijado por el autor; además no resuelve nada que el SSG con Vite no resuelva en 7 rutas.
+- *SPA con CSR puro*: descartado por REQ-10 (HTML inicial sin metadatos).
+- *HTML/CSS estático a mano*: descartado por R-05 (mantenibilidad y expectativa del autor) y por el coste de mantener componentes a mano.
+**Consecuencias:**
+- Positivas: coste 0, hosting portable, build reproducible, sin superficie de servidor, caché trivial.
+- Negativas: cualquier contenido nuevo requiere build + release (aceptado: < 30 min, NFR-07); no hay personalización por usuario; el SEO depende del prerender (ADR-002).
+- Riesgo: el autor debe poder ejecutar `npm run build` o usar CI.
+**Requisitos relacionados:** REQ-01…REQ-12, NFR-01, NFR-03, NFR-07, R-02, R-05, C-1, C-3, D-11.
+
+---
+
+### ADR-002 — Prerender por ruta (SSG) y 404 reales sobre hosting estático
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** con Vite/SPA el HTML inicial es un `<div id="root">` vacío: sin `title`, sin `description`, sin contenido, sin Open Graph. REQ-10/NFR-03 son `Must` y US-10 exige metadatos únicos, canonical, sitemap, JSON-LD y **404 con estado HTTP 404**. El hosting estático no ejecuta React en el servidor.
+**Decisión:**
+1. Generar **un HTML estático por ruta pública en build** con `vite-react-ssg` (React Router data router + head management), `dirStyle: 'nested'` → `/proyectos/<slug>/index.html`.
+2. Los metadatos son una **función pura** `buildHeadTags(meta: RouteMeta)` en `src/lib/seo.ts`, usada en build (inyección en el HTML) y en cliente (actualización de `document.head` al navegar). Una sola fuente, cero divergencia.
+3. URLs canónicas **con barra final** salvo `/`; los enlaces internos la incluyen para evitar redirecciones.
+4. **No hay SPA fallback.** Todo lo que no existe devuelve `404.html` con `ErrorDocument 404` (ADR-005). No se usa `RewriteRule . /index.html`.
+5. El manifiesto `src/routes.tsx` es la única lista de rutas; `sitemap.xml` y `verify:build` se derivan de él.
+**Alternativas consideradas:**
+- *`vite-plugin-prerender`*: depende de Puppeteer/Chromium en CI (pesado, frágil) y no hidrata con React Router.
+- *`vite-plugin-ssr`*: potente pero sobredimensionado para 7 rutas sin SSR real.
+- *Next.js `output: export`*: cumpliría, pero contradice ADR-001 y añade framework no solicitado.
+- *Prerender propio con `react-dom/server`*: **plan B** elegida si `vite-react-ssg` no soporta Vite 7/React 19. Consiste en un `scripts/prerender.ts` que recorre el manifiesto, renderiza con `renderToStaticMarkup`, inyecta HTML y head en una plantilla y el cliente hidrata con `hydrateRoot`. El contrato de salida (un HTML por ruta, mismo head) no cambia.
+- *SPA + `<meta>` inyectados por JS*: descartado, los rastreadores sociales no ejecutan JS.
+**Consecuencias:**
+- Positivas: HTML completo sin JS (US-01), LCP sin esperar hidratación, SEO y OG reales, 404 correctos, cero SSR en runtime.
+- Negativas: build más lento (~segundos), obligación de mantener el manifiesto de rutas a mano, la navegación cliente sigue necesitando el bundle.
+- Riesgo RT-02 (dependencia nueva) mitigado con el plan B y un spike en el hito H1.
+**Requisitos relacionados:** REQ-10, REQ-11, NFR-01, NFR-03, US-01, US-04, US-10, US-11.
+
+---
+
+### ADR-003 — API Node.js serverless en Vercel frente a PHP/MySQL en Hostinger
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** REQ-07 y D-07 exigen backend propio con persistencia. La restricción de proyecto fija **Node.js**. El hosting elegido es compartido: sirve estáticos, `.htaccess` y PHP/MySQL, pero **no** mantiene un proceso Node de larga duración. Presupuesto 0 (R-02) y tráfico bajo (S-09, ≤ 100 contactos/mes).
+**Decisión:** implementar el API en **Node.js 22 como funciones serverless en Vercel (plan Hobby)**, con handlers web-standard `(req: Request) => Promise<Response>` exportados desde `api/*.ts`, sin framework HTTP. El frontend en Hostinger lo consume en `https://api.[DOMINIO]`.
+**Alternativas consideradas:**
+
+| Alternativa | Ventajas | Por qué no (ahora) |
+|---|---|---|
+| **PHP 8 + MySQL en el mismo hosting** | Mismo origen (sin CORS), sin cold start, sin proveedor extra, MySQL local sin exposición, cron del panel | Contradice la restricción explícita de Node.js (C-2); dos lenguajes que mantener para el autor; menor familiaridad. **Se conserva como plan B** y el contrato (`03-contratos-api.md`) está escrito para ser implementable sin cambios |
+| **Servicio de formularios externo** (Formspree, Netlify Forms) | Cero backend | Contradice D-07 (persistencia y retención propias) y limita NFR-05 |
+| **Cloudflare Workers + D1** | 100k req/día, sin cold start, permite uso comercial | Runtime JS con `nodejs_compat`, no Node.js puro (C-2); D1 con SQL propio. **Migración de bajo coste** por los handlers web-standard |
+| **VPS gratuito (Render/Fly free)** | Node persistente | Suspensión por inactividad y cold start peor; complejidad operativa innecesaria |
+| **Netlify Functions** | Equivalente funcional a Vercel | Sin ventaja diferencial; Vercel ya es familiar en el ecosistema React |
+
+**Consecuencias:**
+- Positivas: se cumple Node.js; coste 0; despliegue por `git push`; secretos en panel; TLS y dominio propios; handlers testeables sin SDK (portables).
+- Negativas: segundo proveedor; CORS y preflight; cold start (p95 ~1,5 s, RT-01); límites de la capa gratuita; `Hobby` no admite uso comercial (RT-03).
+- Mitigaciones: bundle mínimo, driver HTTP de BD, timeout de cliente con reintento idempotente, monitor de salud, y portabilidad real del handler.
+- El plan B (PHP/MySQL) está documentado en `02-modelo-datos.md` §4.3 y en este ADR: mismo contrato, mismo modelo lógico.
+**Requisitos relacionados:** REQ-07, REQ-12, NFR-04, NFR-05, NFR-08, D-07, DEP-04, S-04, S-07, RG-03, C-2, C-3, C-4.
+
+---
+
+### ADR-004 — PostgreSQL serverless (Neon) frente a MySQL gestionado de Hostinger
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** el API corre fuera de Hostinger (ADR-003). La base de datos debe ser gratuita, con TLS, sin acceso público y alcanzable desde funciones serverless. Hostinger ofrece MySQL en el mismo plan; Neon ofrece PostgreSQL con capa gratuita y driver HTTP.
+**Decisión:** **PostgreSQL gestionado en Neon (capa gratuita)** con el driver HTTP `@neondatabase/serverless`, una sola conexión lógica por invocación y transacciones cortas.
+**Alternativas consideradas:**
+- *MySQL de Hostinger con acceso remoto*: Hostinger permite habilitar acceso remoto por IP. Las funciones serverless **no tienen IP de salida estable**, así que habría que abrir la base de datos a rangos amplios o a `0.0.0.0/0`, lo que viola NFR-05 ("base de datos sin acceso público") y NFR-04. Requeriría un proxy PHP intermedio (más superficie, más latencia, más piezas). **Descartado.**
+- *MySQL/TiDB serverless (PlanetScale/TiDB Cloud gratuitos)*: válidos, pero con menos capa gratuita o pausa de clústeres; Neon es la opción con driver HTTP más madura para serverless.
+- *Supabase (Postgres)*: pausa proyectos inactivos tras días; riesgo de indisponibilidad para un sitio de tráfico bajo intermitente.
+- *SQLite/Turso*: viable y latencia baja; el modelo SQL y la migración son más simples en Postgres y la curva para el autor es menor.
+- *Sin base de datos (sólo correo)*: contradice D-07 y US-07 ("el mensaje queda persistido").
+**Consecuencias:**
+- Positivas: SQL estándar, `CHECK`/índices parciales, `timestamptz`, TLS, sin exposición pública, capa gratuita suficiente (< 100 filas/mes).
+- Negativas: *autosuspend* tras inactividad (100–300 ms extra, RT-04); ventana de restauración corta (sin backups de largo plazo) → `pg_dump` mensual manual documentado; un proveedor más.
+- La base de datos **no** es accesible desde el navegador: sólo el API la usa.
+- Si se activa el plan B PHP/MySQL, el mapeo de tipos está en `02-modelo-datos.md` §4.3.
+**Requisitos relacionados:** REQ-07, NFR-04, NFR-05, D-07, DEP-04, RG-03, RG-09, P-06.
+
+---
+
+### ADR-005 — Despliegue en `public_html` con `.htaccess`, releases y rollback
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** Hostinger sirve `public_html` con Apache/LiteSpeed. Los requisitos exigen 404 reales, HTTPS con HSTS, cabeceras de seguridad y actualización sin downtime ni pérdida de contenido. No hay pipeline de infraestructura propio ni presupuesto.
+**Decisión:**
+1. El artefacto es el **contenido completo de `dist/`**, incluido `.htaccess` (generado/versionado en el repositorio).
+2. `.htaccess` mínimo y explícito:
+   - **Sin rewrite catch-all**: `DirectoryIndex index.html`, `Options -MultiViews`, `ErrorDocument 404 /404.html`. Un directorio con `index.html` sirve la ruta; lo demás es 404 real.
+   - Redirección 301 a HTTPS y a un único host canónico (sin `www` o con `www`, una sola dirección).
+   - Cabeceras: HSTS (tras verificar TLS, sin `preload`), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, CSP con `script-src 'self'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self' https://api.[DOMINIO]`, `connect-src 'self' https://api.[DOMINIO]`.
+   - Caché: `immutable` para activos con hash; `max-age=0, must-revalidate` para HTML/XML/TXT; `X-Robots-Tag: noindex` en `/cv/*.pdf`.
+3. Releases numeradas: copia de seguridad de la versión anterior + publicación del artefacto + purga de caché + smoke test (200 en `/`, 404 real en ruta inexistente, CSS/JS con hash presentes, `sitemap.xml` válido).
+4. Rollback: restaurar la release anterior (≤ 5 min), documentado y ensayado antes del lanzamiento.
+**Alternativas consideradas:**
+- *Netlify/Vercel/Cloudflare Pages para el frontend*: más simple, pero el hosting ya está contratado y el requisito de despliegue es Hostinger; además se perdería el control del `.htaccess` que QA verifica.
+- *SPA fallback con `RewriteRule . /index.html`*: descartado porque devolvería 200 en rutas inexistentes (soft 404), incumpliendo US-04/US-10.
+- *SSG con hash de rutas (`/proyectos/<slug>.html`)*: URLs menos limpias y enlaces rotos al compartir sin extensión.
+**Consecuencias:**
+- Positivas: 404 correctos, URLs limpias con barra final, control total de cabeceras, coste 0, portabilidad del artefacto.
+- Negativas: release manual o CI con FTPS (sin atomicidad perfecta); el HTML depende de la caché del servidor (mitigado con `must-revalidate`); el 301 de barra final añade un salto si algún enlace omite la barra.
+- Verificación de QA: `curl -sI https://[DOMINIO]/ruta-inexistente` → `404`; `curl -sI https://[DOMINIO]/proyectos/<slug>` → `301` a `.../<slug>/`; `curl -s https://[DOMINIO]/ -H 'Accept-Encoding: identity'` contiene H1 y metadatos sin JS.
+**Requisitos relacionados:** REQ-10, REQ-11, NFR-03, NFR-04, NFR-08, US-04, US-10, US-11, DEP-03.
+
+---
+
+### ADR-006 — Antispam sin CAPTCHA (honeypot + tiempo + rate limit)
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** RG-04 (spam) y P-04. El tráfico esperado es bajo; un CAPTCHA añade fricción, dependencia de terceros y posiblemente cookies, lo que choca con NFR-02 (accesibilidad), NFR-05 (privacidad) y D-04 (sin rastreadores).
+**Decisión:** defensa en capas, sin CAPTCHA:
+1. **Honeypot** `website` (oculto, `aria-hidden`, `tabindex=-1`, `autocomplete=off`): si llega relleno, se descarta en silencio con `200` y no se persiste.
+2. **Tiempo mínimo** `formElapsedMs < 2500`: descarte silencioso.
+3. **Rate limit** por hash de IP (5/10 min, 60 s mínimo entre envíos) y por email (3/h), persistido en `contact_throttle` (las funciones no comparten memoria).
+4. **Validación estricta** en servidor (límites exactos, sin campos extra, cuerpo ≤ 16 KB).
+5. **Idempotencia** para que un doble clic no genere dos mensajes.
+**Alternativas consideradas:**
+- *reCAPTCHA v3*: scripts de terceros, cookies, dependencia de Google, falso positivo invisible, difícil de testear. Descartado.
+- *hCaptcha/Turnstile*: menos intrusivo que reCAPTCHA y sin cookies (Turnstile), pero añade terceros y JS obligatorio. **Se reserva como escalado** si aparecen más de ~5 spam/semana sostenidos.
+- *Sólo honeypot*: insuficiente frente a bots que leen el DOM.
+- *Filtro de palabras clave*: frágil y con falsos positivos en un formulario profesional.
+- *Verificación de email (doble opt-in)*: rompe la promesa de "confirmación inmediata" y añade complejidad.
+**Consecuencias:**
+- Positivas: cero fricción, cero terceros, accesible, testeable, coste 0.
+- Negativas: un humano con gestor de contraseñas podría rellenar `website` (mitigado con `autocomplete=off` y nombre no semántico para autofill); requiere revisión manual periódica del buzón; el rate limit puede afectar a un usuario legítimo insistente (mensaje claro con tiempo de espera).
+- Observabilidad: se registra un contador de descartes (sin PII) para decidir si escalar a Turnstile.
+**Requisitos relacionados:** REQ-07, NFR-04, NFR-05, US-07, P-04, RG-04.
+
+---
+
+### ADR-007 — Contrato compartido con Zod; OpenAPI como espejo documental
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** frontend, backend, QA y DevOps deben implementar el mismo contrato sin deriva. Con un solo formulario, generar clientes desde OpenAPI o mantener dos definiciones es coste sin retorno.
+**Decisión:**
+1. `shared/contact-contract.ts` es la **fuente de verdad ejecutable**: esquema Zod, límites, enums y catálogo de códigos de error.
+2. `shared/api-types.ts` define las envolturas `ApiSuccess`/`ApiFailure` y los tipos de respuesta.
+3. `03-contratos-api.md` contiene el **espejo documental OpenAPI 3.1**, legible por QA y por el revisor, con ejemplos.
+4. No se generan SDKs ni clientes; el frontend escribe un `contact-client.ts` tipado de ~40 líneas.
+5. Un test de instantáneas (`contract.limits.test.ts`) congela límites y códigos: cualquier cambio obliga a actualizar el documento en el mismo commit.
+**Alternativas consideradas:**
+- *OpenAPI primero + codegen*: burocracia y dependencia de generadores para 1 endpoint.
+- *Sin contrato compartido (tipos duplicados)*: fue la causa de desincronización clásica; descartado.
+- *tRPC/gRPC*: acoplamiento y sobreingeniería para un `POST` público.
+**Consecuencias:**
+- Positivas: una sola definición, validación idéntica en cliente y servidor, errores tipados, QA deriva casos límite de las constantes.
+- Negativas: el documento puede quedar atrás si se ignora el test de instantáneas (mitigado en CI); Zod añade ~12 KB gzip al bundle del cliente (aceptable dentro del presupuesto).
+- Regla: cambiar el contrato exige modificar `shared`, `03-contratos-api.md` y el test en el mismo cambio.
+**Requisitos relacionados:** REQ-07, REQ-11, NFR-04, US-07, US-11.
+
+---
+
+### ADR-008 — Contenido tipado en `src/content` validado en build
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** NFR-07/OB-04 exigen que el autor añada o edite un proyecto en < 30 minutos sin tocar lógica. RG-06 (desactualización) y RG-08 (incoherencia CV/sitio) son riesgos altos. Un CMS está fuera de alcance (REQ-18).
+**Decisión:**
+1. Contenido en módulos TypeScript (`src/content/**`) tipados y validados con Zod en build: `Profile`, `Project`, `Service`, `RouteMeta`, `PrivacyPolicy`.
+2. Un archivo por proyecto (`projects/<slug>.ts`) + una línea en `projects/index.ts`.
+3. Prosa larga en campos `Prose` renderizados con `markdown-it` (`html: false`), sin HTML crudo.
+4. `npm run content:check` valida: longitudes SEO (≤ 60/≤ 160), unicidad de títulos/descripciones/slugs, enums, URLs `https`, enlaces no vacíos ni `"#"`, y detecta `[PENDIENTE]`.
+5. En release (`STRICT_CONTENT=1`) el build **falla** si queda `[PENDIENTE]` o contenido ficticio detectable (campos obligatorios vacíos).
+**Alternativas consideradas:**
+- *Markdown + frontmatter*: cómodo para prosa, pero el tipado es débil y las secciones del caso de estudio se validan mal.
+- *YAML/JSON*: sin tipos reales ni autocompletado en el editor del autor.
+- *Headless CMS*: coste, dependencia y complejidad; descartado por D-11/REQ-18.
+- *Contenido embebido en componentes*: viola NFR-07 explícitamente.
+**Consecuencias:**
+- Positivas: errores en build y no en producción; autocompletado en el editor; una sola fuente para perfil, CV y JSON-LD (RG-08); añadir proyecto no requiere lógica.
+- Negativas: el autor debe escribir TS (declaró soltura con React); cada cambio de contenido requiere build + release; `markdown-it` añade ~14 KB gzip a las rutas de prosa (presupuesto lo absorbe).
+- La fase 2 (blog) reutiliza el patrón con un `Post` tipado, sin rediseño.
+**Requisitos relacionados:** REQ-03, REQ-04, REQ-05, REQ-06, NFR-07, OB-02, OB-04, RG-06, RG-08, D-11.
+
+---
+
+### ADR-009 — Accesibilidad WCAG 2.2 AA como requisito arquitectónico
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** NFR-02 es vinculante y el sitio es la prueba del oficio (OB-03). La accesibilidad se pierde cuando se trata como revisión final; debe estar en las decisiones de estructura.
+**Decisión:** patrones obligatorios, no recomendaciones:
+1. **Estructura:** un `<main id="contenido">`, `<header>`, `<footer>`, `<nav aria-label="Principal">`; skip link como primer elemento enfocable; un único `h1` por página y jerarquía sin saltos.
+2. **Navegación:** al cambiar de ruta, foco al `h1` (`tabindex="-1"`) y `document.title` actualizado; menú móvil con foco atrapado, `Escape` para cerrar y retorno de foco al botón.
+3. **Formulario:** `<label>` real por campo, `aria-required`, `aria-invalid`, `aria-describedby` a ayuda + error, resumen de errores con `role="alert"` y enlaces a los campos, región de estado `role="status"` para éxito, sin depender del color.
+4. **Tema:** contraste ≥ 4,5:1 (texto) y ≥ 3:1 (interfaz) en ambos temas; `:focus-visible` con contorno de 2 px y offset; `prefers-reduced-motion` respetado; zoom 200 % y reflow a 320 px sin scroll horizontal.
+5. **Objetivos táctiles** ≥ 24×24 px (SC 2.5.8); sin componentes personalizados cuando exista un elemento nativo.
+6. **Gates:** axe en componentes (Vitest+jsdom), Lighthouse CI accesibilidad 100 en las 6 rutas + `/privacidad`, checklist manual de teclado y lector de pantalla por release.
+**Alternativas consideradas:**
+- *Revisión final de accesibilidad*: descartada; encuentra problemas estructurales cuando ya es caro corregirlos.
+- *Librería de componentes accesibles (Radix/Headless UI)*: válida, pero añade dependencia; con elementos nativos y pocos patrones, no es necesaria (YAGNI). Si `diseno` requiere combobox/menús complejos, se reevalúa.
+**Consecuencias:**
+- Positivas: cumplimiento verificable, mejor INP (menos JS de UI), HTML semántico que también mejora SEO.
+- Negativas: restricciones explícitas al diseño (contraste, tamaños, foco) y más pruebas manuales por release.
+**Requisitos relacionados:** REQ-09, REQ-11, NFR-02, US-02, US-07, US-09, US-11, R-08.
+
+---
+
+### ADR-010 — Gestión de secretos y configuración por entorno
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** el API necesita credenciales de base de datos, correo y pepper; el frontend necesita la URL del API. AGENTS.md prohíbe secretos en el repositorio y NFR-04 lo exige. El autor es único operador.
+**Decisión:**
+1. **Nunca** secretos en el repositorio, documentos, ejemplos ni logs. Los documentos usan `[SECRETO]` y `[DOMINIO]`.
+2. `.env.example` versionado sólo con **nombres** y placeholders; `.env*` reales en `.gitignore`.
+3. Producción: variables en el **panel de Vercel** (API) y en el build de CI (sólo variables públicas `VITE_*`).
+4. Prohibido el prefijo `VITE_` para cualquier valor sensible: Vite lo incrusta en el bundle. `verify:build` escanea `dist/` buscando patrones de clave.
+5. Rotación documentada: cambiar `DATABASE_URL`, `RESEND_API_KEY`, `IP_HASH_PEPPER` o `CRON_SECRET` en el panel y redesplegar; rotar el pepper invalida throttles activos (efecto aceptado, 1 h).
+6. Acceso: mínimo privilegio (el usuario de BD sólo necesita `SELECT/INSERT/UPDATE/DELETE` sobre 2 tablas); MFA en Vercel, Neon, Resend, GitHub y Hostinger.
+**Alternativas consideradas:**
+- *Gestor de secretos dedicado (Vault, AWS SM)*: coste y complejidad desproporcionados para una persona y 6 secretos.
+- *Secretos en GitHub Actions para el frontend*: sólo tiene sentido para lo público; los secretos reales no pasan por el build del frontend.
+- *`.env` en el servidor de Hostinger*: no hay proceso Node que los lea; irrelevante.
+**Consecuencias:**
+- Positivas: superficie mínima, rotación simple, sin secretos en el historial de Git.
+- Negativas: dependencia del panel del proveedor; riesgo de configurar un entorno y olvidar otro (mitigado con `/api/health` y checklist de release).
+**Requisitos relacionados:** NFR-04, NFR-05, REQ-07, DEP-06, AGENTS.md (regla 6).
+
+---
+
+### ADR-011 — Correo transaccional por HTTP API (Resend) desacoplado del guardado
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** US-07 exige notificación al autor **y** que un fallo de correo no pierda el mensaje. El envío SMTP desde funciones serverless es frágil (puertos, bloqueos, latencia) y el correo del hosting tiene límites y reputación pobre para envíos automatizados (DEP-06, S-07).
+**Decisión:**
+1. Notificación por **HTTP API de Resend** (capa gratuita), remitente `[CONTACT_FROM_EMAIL]` con dominio verificado (SPF, DKIM, DMARC en el DNS de Hostinger).
+2. **El correo es un efecto posterior al `COMMIT`.** El mensaje se guarda primero; la confirmación al visitante depende del guardado, no del correo.
+3. Si el envío falla: `notified_at` queda `NULL`, `notification_error_code` guarda un código interno (sin PII) y el autor recibe el aviso por el monitor o lo detecta en su revisión. El cron diario reintenta hasta 5 veces.
+4. El cuerpo del correo incluye nombre, email, motivo, servicio, mensaje y `submissionId`; usa `replyTo` con el email del visitante (responder directamente).
+5. `EMAIL_DRIVER=log` en desarrollo: no envía, escribe el evento sin PII.
+**Alternativas consideradas:**
+- *SMTP con la cuenta del hosting*: puertos bloqueados o con latencia desde Vercel, sin métricas, cuota compartida; descartado como principal (plan B si el DNS no permite verificar dominio).
+- *Brevo (300/día)*: alternativa equivalente; se adopta si Resend cambia su capa gratuita.
+- *`mailto:` en el frontend*: descartado por D-07 (no hay persistencia ni antispam).
+- *Servicio de formularios*: descartado en ADR-003.
+**Consecuencias:**
+- Positivas: fiabilidad de entrega, reintentos, trazabilidad por `submissionId`, sin pérdida de mensajes.
+- Negativas: dependencia de un tercero y de la verificación de dominio (AS-03); riesgo de spam en dominio nuevo (RT-08) mitigado con SPF/DKIM/DMARC y contenido sobrio.
+**Requisitos relacionados:** REQ-07, NFR-05, US-07, DEP-06, S-07, RG-03.
+
+---
+
+### ADR-012 — Retención de 12 meses, minimización y purga automatizada
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** P-05, RG-09, NFR-05 y NFR-10 (Ley 1581 de 2012, Decreto 1377 de 2013). Los datos personales del formulario necesitan finalidad, plazo y borrado efectivo. Sin analítica (D-04) y sin panel (REQ-18), la operación debe ser simple y auditable.
+**Decisión:**
+1. **Retención de 12 meses** desde `created_at`; borrado **físico** por cron diario (`GET /api/cron/maintenance` protegido con `CRON_SECRET`).
+2. Supresión a solicitud: `deleted_at` + borrado físico en ≤ 30 días (o inmediato, a criterio del autor).
+3. **Minimización:** no se almacenan IP ni user-agent; la IP sólo existe como HMAC truncado en `contact_throttle` con vida de 24 h; sin cookies, sin rastreadores, sin terceros.
+4. Los logs no contienen datos personales (lista blanca de campos).
+5. Evidencia del consentimiento: `consent_at` (reloj del servidor) + `consent_version` (versión de la política aceptada).
+6. La política de privacidad declara plazo, finalidad, base legal y derechos, con fecha de actualización visible (US-12).
+**Alternativas consideradas:**
+- *Retención de 6 meses*: riesgo de perder hilos abiertos; insuficiente para responder reclamaciones del año siguiente.
+- *24 meses o indefinida*: excede la finalidad y agrava RG-09.
+- *Anonimizar en vez de borrar*: una fila sin contenido no aporta valor; se descarta.
+- *Borrado manual*: no es verificable ni sostenible por una sola persona.
+**Consecuencias:**
+- Positivas: plazo explícito y comprobable, riesgo legal reducido, operación automatizada sin intervención.
+- Negativas: pérdida de historial a los 12 meses (aceptada y declarada); dependencia del cron (respaldo: `db:purge` manual documentado); sin backups largos en la capa gratuita (RT de pérdida asumido con `pg_dump` mensual opcional).
+**Requisitos relacionados:** REQ-12, NFR-05, NFR-10, US-07, US-12, P-05, RG-09, DEP-07.
+
+---
+
+### ADR-013 — Tema claro/oscuro sin FOUC con CSP estricta
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** REQ-09/US-09 exigen respetar `prefers-color-scheme`, persistir la elección y **no parpadear** al cargar. A la vez, NFR-04 exige CSP; un script inline para fijar el tema obligaría a `'unsafe-inline'` o a mantener hashes.
+**Decisión:**
+1. Tokens del `README.md` como variables CSS en `:root` y `[data-theme="dark"]`, expuestos a Tailwind con `@theme`.
+2. `public/theme-init.js` **externo y síncrono** en `<head>` (~0,4 KB): lee `localStorage` y `matchMedia('(prefers-color-scheme: dark)')`, fija `document.documentElement.dataset.theme` antes del primer pintado.
+3. `<meta name="color-scheme" content="light dark">` para que el navegador pinte controles nativos correctamente.
+4. CSP `script-src 'self'` sin `unsafe-inline` y sin hashes que mantener.
+5. El conmutador es un `<button>` con `aria-pressed` y nombre accesible que anuncia estado y acción.
+**Alternativas consideradas:**
+- *Script inline con hash en CSP*: funciona, pero cada cambio exige recalcular el hash en `.htaccess` (fuente de fallos en release).
+- *Sólo CSS con `prefers-color-scheme`*: no permite elección persistente (requisito).
+- *Clase en el HTML generada en build según preferencia*: imposible, la preferencia es del cliente.
+- *`next-themes` u similar*: dependencia innecesaria para 20 líneas.
+**Consecuencias:**
+- Positivas: sin parpadeo, CSP estricta, cero dependencias, cacheable con los activos.
+- Negativas: una petición bloqueante de ~0,4 KB antes del render (mitigada por HTTP/2 y caché); si falla, el sitio queda en tema claro (degradación aceptable).
+**Requisitos relacionados:** REQ-09, NFR-02, NFR-04, US-09, R-04, D-10.
+
+---
+
+### ADR-014 — Imágenes y fuentes optimizadas en build con presupuesto cerrado
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** NFR-01 exige LCP < 2,5 s, CLS < 0,1, formatos modernos, `srcset` y fuentes con `font-display: swap` y subset latino. El MVP tiene retrato, portadas de 2–4 proyectos e imágenes Open Graph. Sin servidor de imágenes ni CDN de pago.
+**Decisión:**
+1. Originales en `public/img/`; `vite-imagetools` genera AVIF + WebP en anchos `[320, 640, 960, 1280]`, calidad 55–65, con `srcset`/`sizes` calculados por componente.
+2. Dimensiones explícitas siempre (`width`/`height`) → CLS por imágenes = 0.
+3. Hero/retrato con `fetchpriority="high"`; el resto `loading="lazy" decoding="async"`.
+4. Open Graph: `public/og/*.jpg` 1200×630, ≤ 200 KB, generadas una vez y versionadas.
+5. Fuentes **autohospedadas**, una familia variable, subset latino `woff2`, `preload` de un único archivo, `font-display: swap` y métricas de fallback (`size-adjust`) para CLS.
+6. Gates en CI: JS inicial ≤ 95 KB gzip, CSS ≤ 20 KB, fuentes ≤ 60 KB, peso del inicio ≤ 600 KB, imagen LCP ≤ 120 KB.
+**Alternativas consideradas:**
+- *CDN de imágenes (Cloudinary/Imgix)*: coste y terceros; innecesario con 6 imágenes.
+- *Optimización manual por el autor*: no verificable y propensa a olvidos.
+- *Google Fonts*: conexión adicional, implicaciones de privacidad y dependencia de terceros en la CSP.
+- *Iconos como fuente de iconos*: añade peso; se usan SVG inline o sprite.
+**Consecuencias:**
+- Positivas: presupuesto medible y verificado en CI, sin dependencias de runtime, imágenes correctas por dispositivo.
+- Negativas: build más lento (sharp) y binarios nativos en CI (precompilados); el autor no puede subir una imagen sin rebuild (aceptado: flujo de release).
+**Requisitos relacionados:** NFR-01, NFR-03, REQ-10, US-10, OB-03.
