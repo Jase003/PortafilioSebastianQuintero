@@ -107,6 +107,10 @@ Registradas por el `lead` al resolver preguntas abiertas durante la construcció
 | D-32 | Catch-all `/api/*` → `404 not_found` del contrato, con CORS y `Vary` | Cierra la divergencia con el contrato | API |
 | D-33 | El `noindex` global se mantiene hasta que el contenido real pase `STRICT_CONTENT=1` | No indexar un portafolio con placeholders | `.htaccess`, release |
 
+### Rediseño visual (Bento Grid técnico + Glassmorphism sutil)
+
+Las decisiones **D-RV-01…D-RV-12** del rediseño están registradas en `06-rediseno-visual.md` §2, porque sustituyen parcialmente reglas del sistema visual vigente (glass prohibido en `docs/design/01-sistema-visual.md` §7 y §14; radios limitados a 8 px; hero 7/5 desde `xl`). **No cambian el alcance funcional**: contenido, rutas, contratos, paleta, SEO, presupuestos y número de tests quedan intactos (`06` §1.2). El `lead` debe consolidarlas aquí como **D-34…D-45** al aprobar el rediseño; hasta entonces, el registro de referencia es `06-rediseno-visual.md`.
+
 ---
 
 ## 4. Protocolo de cambios
