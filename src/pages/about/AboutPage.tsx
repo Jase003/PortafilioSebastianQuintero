@@ -80,7 +80,7 @@ export default function AboutPage() {
               </h2>
               <ul className="mt-4 space-y-3 text-sm leading-relaxed text-ink-muted">
                 {profile.approach.map((item) => (
-                  <li key={item} className="border-l-2 border-accent pl-4">
+                  <li key={item} className="border-l-2 border-accent-text pl-4">
                     {item}
                   </li>
                 ))}
