@@ -64,16 +64,14 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: [
-                '@/content/profile',
-                '@/content/projects',
-                '@/content/services',
-                '@/content/privacy',
-                '@/content/site',
-                '@/content/route-meta',
-              ],
+              group: ['api/*', 'api/**', 'db/*', 'db/**'],
               message:
-                'Los componentes presentacionales reciben datos por props; no importan contenido.',
+                'El frontend no puede importar código del backend ni de la base de datos.',
+            },
+            {
+              group: ['@/content/**', '@/components/seo/**', '@/pages/**', '@/layouts/**'],
+              message:
+                'Los componentes presentacionales reciben datos por props; no importan contenido, SEO ni páginas.',
               allowTypeImports: true,
             },
             {
@@ -82,14 +80,24 @@ export default tseslint.config(
                 '@/lib/contact-validation',
                 '@/lib/theme',
                 '@/lib/seo',
-                '@/pages/*',
-                '@/layouts/*',
               ],
               message:
-                'Los componentes presentacionales no importan API, tema, SEO ni páginas.',
+                'Los componentes presentacionales no importan API, tema ni SEO.',
               allowTypeImports: true,
             },
           ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.name=/^use[A-Z]/]",
+          message:
+            'Los presentacionales no usan hooks: el estado sube al contenedor (ADR-016).',
+        },
+        {
+          selector: 'MetaProperty',
+          message: 'Los presentacionales no leen import.meta.env (ADR-016).',
         },
       ],
     },
