@@ -5,7 +5,7 @@
 **Base:** `docs/requirements/01-vision.md` … `05-preguntas.md` (REQ-01…REQ-19, NFR-01…NFR-10, D-01…D-14, S-01…S-10, P-01…P-14).
 **Contratos vinculantes derivados:** `02-modelo-datos.md`, `03-contratos-api.md`, `04-adrs.md`.
 
-> **Revisión 1.2 (2026-12-13).** Se alinea la §5 con el refactor de estructura pedido en `feat/bento-glass-redesign` (`ADR-016`): las 7 rutas con datos pasan a ser **contenedores** (`src/pages/<ruta>/<Ruta>PageContainer.tsx`) y la presentación vive en `src/components/sections/**` y `src/components/ui/**`; `/contacto/gracias/` y `404` no se separan. Se añade la regla de límites que lo verifica en el `npm run lint` existente. **No cambia** el stack, las versiones, la estructura de `api/`, `shared/`, `db/`, `scripts/` ni ningún contrato de `02-modelo-datos.md` o `03-contratos-api.md`.
+> **Revisión 1.2 (2026-12-13).** Se alinea la §5 con el refactor de estructura pedido en `feat/bento-glass-redesign` (`ADR-016`): las 7 rutas con datos pasan a ser **contenedores** (`src/pages/<ruta>/<Ruta><Page>.tsx`) y la presentación vive en `src/components/sections/**` y `src/components/ui/**`; `/contacto/gracias/` y `404` no se separan. Se añade la regla de límites que lo verifica en el `npm run lint` existente. **No cambia** el stack, las versiones, la estructura de `api/`, `shared/`, `db/`, `scripts/` ni ningún contrato de `02-modelo-datos.md` o `03-contratos-api.md`.
 
 > **Revisión 1.1 (2026-12-13) — notas, no reescritura del histórico.** Con la implementación de `feat/portfolio-mvp` cerrada y con gates verdes, esta revisión alinea el documento con el código real. Cambios respecto a la versión 1.0:
 >
@@ -58,7 +58,7 @@
 | Tema | Script externo de arranque (sin inline) para CSP estricta y sin FOUC | ADR-013 |
 | Imágenes y fuentes | `vite-imagetools` en build + fuentes autohospedadas con presupuesto cerrado | ADR-014 |
 | Presupuesto JS inicial | **≤ 110 KB gzip por ruta** (medido: 105,5 KB en el inicio) | ADR-015 |
-| Estructura del frontend | Contenedor por ruta con datos (`pages/*PageContainer.tsx`) + presentacional en `components/{sections,ui}` con variantes cerradas | ADR-016 |
+| Estructura del frontend | Contenedor por ruta con datos (`pages/<Page>.tsx`) + presentacional en `components/{sections,ui}` con variantes cerradas | ADR-016 |
 
 ---
 
@@ -164,13 +164,13 @@ portafolio-sebastian/
 │  ├─ main.tsx                   # entrada SSG + hidratación
 │  ├─ routes.tsx                 # manifiesto único de rutas (fuente de sitemap)
 │  ├─ pages/                      # CONTENEDORES: 7 rutas con datos, únicos con acceso a contenido (ADR-016)
-│  │  ├─ home/HomePageContainer.tsx
-│  │  ├─ projects/ProjectsPageContainer.tsx
-│  │  ├─ project-detail/ProjectDetailPageContainer.tsx
-│  │  ├─ about/AboutPageContainer.tsx
-│  │  ├─ services/ServicesPageContainer.tsx
-│  │  ├─ contact/ContactPageContainer.tsx        # + useContactSubmission.ts, messages.ts
-│  │  ├─ privacy/PrivacyPageContainer.tsx
+│  │  ├─ home/HomePage.tsx
+│  │  ├─ projects/ProjectsPage.tsx
+│  │  ├─ project-detail/ProjectDetailPage.tsx
+│  │  ├─ about/AboutPage.tsx
+│  │  ├─ services/ServicesPage.tsx
+│  │  ├─ contact/ContactPage.tsx        # + useContactSubmission.ts, messages.ts
+│  │  ├─ privacy/PrivacyPage.tsx
 │  │  ├─ contact-thanks/ThanksPage.tsx           # sin datos ni estado: no se separa (07 §3.4)
 │  │  └─ not-found/NotFoundPage.tsx              # sin datos ni estado: no se separa
 │  ├─ components/
@@ -254,7 +254,7 @@ portafolio-sebastian/
 | `src/components/sections/**` y `src/components/ui/**` **no** importan `@/content/**`, `@/lib/contact-client`, `@/lib/contact-validation`, `@/lib/theme` ni `@/lib/seo` como valor (solo `import type`) | ESLint `@typescript-eslint/no-restricted-imports` con `allowTypeImports`, bloque por carpeta; corre en `npm run lint`, ya incluido en `npm run ci` |
 | `src/components/sections/**` y `src/components/ui/**` no leen `import.meta.env` ni llaman a hooks de React (`use*`) | ESLint `no-restricted-syntax` con `MetaProperty[meta.name='import']` y `CallExpression[callee.name=/^use[A-Z]/]` (AC-ARQ-02); mismo bloque |
 | `src/components/ui/**` no importa `@/components/sections/**` ni `@/pages/**`; `src/components/sections/**` no importa `@/pages/**` ni `@/layouts/**` | Misma regla, bloques separados por carpeta (dirección única contenedor → sections → ui) |
-| Solo `src/pages/*PageContainer.tsx` importa `@/content/**` como valor y **0 `className`**; `src/components/layout/**`, `ThanksPage` y `NotFoundPage` son las excepciones declaradas (`site`/`profile`, y `Seo` para el título) | ESLint + `grep -rn "from '@/content" src/components` y `grep -c "className=" src/pages/*/*PageContainer.tsx` en revisión |
+| Solo `src/pages/<ruta>/<Page>.tsx` importa `@/content/**` como valor y **0 `className`**; `src/components/layout/**`, `ThanksPage` y `NotFoundPage` son las excepciones declaradas (`site`/`profile`, y `Seo` para el título) | ESLint + `grep -rn "from '@/content" src/components` y `grep -c "className=" src/pages/*/<Page>.tsx` en revisión |
 
 La regla de límites descrita vive en el bloque de configuración de ESLint para `src/components/{sections,ui}` añadido junto a la regla existente de `api/**`/`db/**`; **no se crean scripts nuevos**: se ejecuta en el `npm run lint` (`eslint .`) que ya forma parte de `npm run ci`. El detalle de los límites, variantes y criterios de "listo" está en `ADR-016`.
 

@@ -6,7 +6,7 @@
 
 > **Revisión 1.1 (2026-12-13).** Con la implementación cerrada, se añade **ADR-015** (presupuesto de JS) y se **enmiendan** ADR-002, ADR-005, ADR-006, ADR-007, ADR-008, ADR-010, ADR-011, ADR-013 y ADR-014 con una nota fechada. Las enmiendas **no cambian la decisión original**: registran cómo se materializó y corrigen afirmaciones que la implementación desmintió (peso de `zod`, `markdown-it`, `beasties`, `.htaccess`). No se reescribe el histórico.
 >
-> **Revisión 1.2 (2026-12-13).** Se añade **ADR-016** (Presentational and Container Components para las páginas de contenido) a petición del `lead` durante `feat/bento-glass-redesign`. No modifica ningún ADR anterior: no toca contratos de API, modelo de datos, CSP ni despliegue, y su presupuesto es de **no regresión** sobre las cifras medidas (CSS 6,6 KB gzip, JS 106,92 KB gzip, 235 pruebas), no un cambio de los presupuestos globales de ADR-014/ADR-015.
+> **Revisión 1.2 (2026-12-13).** Se añade **ADR-016** (Presentational and Container Components para las páginas de contenido) a petición del `lead` durante `feat/bento-glass-redesign`. No modifica ningún ADR anterior: no toca contratos de API, modelo de datos, CSP ni despliegue, y su presupuesto es de **no regresión** sobre las cifras medidas (CSS 7,0 KB gzip, JS 106,92 KB gzip, 240 pruebas), no un cambio de los presupuestos globales de ADR-014/ADR-015.
 
 | ADR | Título | Estado |
 |---|---|---|
@@ -392,7 +392,7 @@
 ### ADR-016 — Presentational and Container Components para las páginas de contenido
 
 **Estado:** propuesto · **Fecha:** 2026-12-13
-**Contexto:** el MVP está implementado, medido y en verde: 9 rutas, 235 pruebas, JS inicial 106,92 KB gzip y CSS 6,6 KB gzip. `docs/requirements/07-arquitectura-componentes.md` §1.1 documenta cinco problemas (P1–P5) sobre el árbol actual; este ADR fija el **cómo** (nombres, ubicación, límites y refuerzo), que ese documento deja explícitamente al `arquitecto`. Cada página de ruta concentra hoy cuatro responsabilidades en un solo archivo: leer contenido (`@/content/**`), derivar datos (orden, filtros, `slug` → proyecto, anterior/siguiente, primer nombre), decidir documento (`Seo`, `JsonLd`, `noindex`) y construir todo el árbol JSX con sus cadenas de utilidades. Síntomas concretos:
+**Contexto:** el MVP está implementado, medido y en verde: 9 rutas, 240 pruebas, JS inicial 106,92 KB gzip y CSS 7,0 KB gzip. `docs/requirements/07-arquitectura-componentes.md` §1.1 documenta cinco problemas (P1–P5) sobre el árbol actual; este ADR fija el **cómo** (nombres, ubicación, límites y refuerzo), que ese documento deja explícitamente al `arquitecto`. Cada página de ruta concentra hoy cuatro responsabilidades en un solo archivo: leer contenido (`@/content/**`), derivar datos (orden, filtros, `slug` → proyecto, anterior/siguiente, primer nombre), decidir documento (`Seo`, `JsonLd`, `noindex`) y construir todo el árbol JSX con sus cadenas de utilidades. Síntomas concretos:
 
 | Síntoma (requisito) | Evidencia | Coste |
 |---|---|---|
@@ -408,7 +408,7 @@ Requisitos que lo justifican: NFR-07 y OB-04 (editar contenido en < 30 min sin t
 
 **Decisión:** se adopta el patrón **Presentational and Container Components** con límites verificables por ruta.
 
-1. **Contenedor = página con datos.** Un archivo `src/pages/<ruta>/<Ruta>PageContainer.tsx` por ruta, `export default`, exactamente **7**: `HomePageContainer`, `ProjectsPageContainer`, `ProjectDetailPageContainer`, `ServicesPageContainer`, `AboutPageContainer`, `ContactPageContainer`, `PrivacyPageContainer`. Es el **único** lugar del frontend que:
+1. **Contenedor = página con datos.** Un archivo `src/pages/<ruta>/<Page>.tsx` por ruta, `export default`, exactamente **7**: `HomePage`, `ProjectsPage`, `ProjectDetailPage`, `ServicesPage`, `AboutPage`, `ContactPage`, `PrivacyPage`. Es el **único** lugar del frontend que:
    - importa `@/content/**` como valor;
    - deriva datos (orden, filtros, `slug` → proyecto, anterior/siguiente, primer nombre, rutas de CTA);
    - lee la ruta (`useParams`, `useSearchParams`);
@@ -479,14 +479,14 @@ Se conservan `ui/Container.tsx` (composición interna de `Section`), `ui/Project
 **Enmienda 2026-12-13 (lead) — excepción de `ContactPage` y nombres de archivo:**
 
 - `src/pages/contact/ContactPage.tsx` se mantiene como **contenedor con formulario embebido**. Motivo: concentra una máquina de estados de 5 estados, 4 efectos, 10 refs y validación con foco; extraerlo a un presentacional exigiría 20–30 props/refs y aumentaría el riesgo de regresión funcional sin beneficio para el visitante. Queda registrado como deuda y no como patrón aplicado. Cualquier extracción futura debe pasar por una enmienda de este ADR y mantener intactos los AC de US-07.
-- El archivo `src/pages/<ruta>/<Page>.tsx` **es el contenedor**. No se renombra a `*PageContainer.tsx` porque el manifiesto de rutas SSG y las pruebas ya lo referencian; los nombres de ADR-016 son indicativos y el límite verificable es la importación, no el sufijo.
+- El archivo `src/pages/<ruta>/<Page>.tsx` **es el contenedor**. No se renombra a `<Page>.tsx` porque el manifiesto de rutas SSG y las pruebas ya lo referencian; los nombres de ADR-016 son indicativos y el límite verificable es la importación, no el sufijo.
 
 **Presupuesto y criterio de "listo"** (no-regresión; los presupuestos globales de ADR-014/ADR-015 no cambian):
 
 1. `npm run ci` en verde, incluida la nueva regla de límites en `npm run lint`.
 2. **CSS ≤ 6,6 KB gzip** (objetivo `08` §4.5: ≤ 6,4 KB) y **JS inicial ≤ 106,92 KB gzip** con techo duro de 110 KB (ADR-015). Si un cambio del refactor supera la referencia, se revierte ese cambio, no se sube el número.
-3. **≥ 235 pruebas** en verde, 0 `skip`/`only`, ninguna eliminada.
-4. Existen exactamente **7 contenedores** `*PageContainer.tsx` con **0 `className`**; `sections`/`ui` no contienen contenedores.
+3. **≥ 240 pruebas** en verde, 0 `skip`/`only`, ninguna eliminada.
+4. Existen exactamente **7 contenedores** `<Page>.tsx` con **0 `className`**; `sections`/`ui` no contienen contenedores.
 5. En `src/components/{sections,ui}` solo aparecen `import type` de `@/content` y `@/lib`; ninguna referencia a `import.meta.env` ni llamada a hooks de React (regla `no-restricted-syntax` sobre `MetaProperty[meta.name='import']` y `CallExpression[callee.name=/^use[A-Z]/]`).
 6. Paridad de producto según AC-ARQ-05 y AC-ARQ-06: texto, estructura semántica, `aria-*`/`id` y `<head>` equivalentes al normalizar `class`; `verify:build` en verde; **90 capturas** (9 rutas × 2 temas × 320/360/768/1024/1440 px, con `prefers-reduced-motion: reduce`) y 4 PDF de impresión según `08` §2.2. Las imágenes se comparan fuera del repositorio (no se comitean) y `qa` archiva en `docs/qa/` el **registro** de la comparación (commit base, fecha, método, resultado 0 píxeles), no los binarios.
 7. WIP del autor resuelto antes del primer cambio (R-ARQ-05).
