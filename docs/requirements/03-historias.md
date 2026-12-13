@@ -359,7 +359,7 @@ Escenario: Datos estructurados
 
 Escenario: Idioma y estructura
   Dado que inspecciono el documento
-  Entonces el atributo lang es "es" y cada página tiene un único H1 con jerarquía de encabezados coherente
+  Entonces el atributo lang es "es-CO" y cada página tiene un único H1 con jerarquía de encabezados coherente
 
 Escenario: Errores reales
   Dado que visito una ruta inexistente
