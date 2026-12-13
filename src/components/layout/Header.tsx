@@ -25,6 +25,15 @@ export function Header() {
   }, [open])
 
   useEffect(() => {
+    const media = window.matchMedia('(min-width: 64rem)')
+    const handleChange = () => {
+      if (media.matches) setOpen(false)
+    }
+    media.addEventListener('change', handleChange)
+    return () => media.removeEventListener('change', handleChange)
+  }, [])
+
+  useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
     const handleBackdropClick = (event: MouseEvent) => {
@@ -101,7 +110,7 @@ export function Header() {
         ref={dialogRef}
         aria-label="Menú de navegación"
         onClose={() => setOpen(false)}
-        className="mobile-menu bg-canvas p-0 text-ink backdrop:bg-[var(--overlay-scrim)] lg:hidden"
+        className="mobile-menu bg-canvas p-0 text-ink backdrop:bg-scrim lg:hidden"
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <span className="text-sm font-semibold">{site.name}</span>

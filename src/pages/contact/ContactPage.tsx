@@ -301,7 +301,7 @@ export default function ContactPage() {
                       <button
                         type="button"
                         aria-disabled
-                        className="control inline-flex min-h-11 items-center rounded-control border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink hover:bg-surface aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+                        className="control inline-flex min-h-11 items-center rounded-control border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink aria-disabled:cursor-not-allowed"
                       >
                         Reintentar en {retrySeconds} s
                       </button>
