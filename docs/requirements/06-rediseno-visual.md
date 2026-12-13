@@ -431,6 +431,8 @@ Y el peso total del inicio es ≤ 600 KB
 Y la fuente sigue siendo un único woff2 ≤ 60 KB
 ```
 
+> **Re-baseline aceptado (D-34, 2026-12-13):** la medición del rediseño es **106,92 KB gzip** de JS inicial (`vendor-react` 95,53 + `app` 11,39), dentro del límite duro de 110 KB. El incremento de +1,34 KB respecto del umbral blando se debe a la ventana de código del hero, los 4 iconos SVG inline y las píldoras; no hay dependencias nuevas. El umbral blando operativo pasa a **107 KB** y el gate duro sigue en 110 KB. Medición reproducible con `npm run build` y suma gzip de los `.js` referenciados por `dist/index.html`.
+
 **AC-RV-30 · Pipeline en verde**
 ```gherkin
 Cuando ejecuto npm run ci
