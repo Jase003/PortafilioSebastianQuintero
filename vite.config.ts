@@ -20,7 +20,8 @@ export default defineConfig({
   },
   ssgOptions: {
     dirStyle: 'nested',
-    beastiesOptions: { preload: 'media' },
+    // Desactivado por CSP estricta: style-src 'self' no permite <style> inline.
+    beastiesOptions: false,
   },
   test: {
     environment: 'jsdom',
