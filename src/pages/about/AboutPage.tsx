@@ -91,7 +91,7 @@ export default function AboutPage() {
               <a
                 href={site.cvPath}
                 download={site.cvFileName}
-                className="inline-flex items-center gap-2 rounded-[2px] bg-accent px-5 py-3 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+                className="lift inline-flex min-h-11 items-center gap-2 rounded-control bg-accent px-5 py-3 text-sm font-semibold text-on-accent hover:bg-accent-hover"
               >
                 Descargar CV en PDF
               </a>
@@ -99,7 +99,7 @@ export default function AboutPage() {
           </div>
 
           <aside aria-label="Fotografía" className="order-first md:order-last">
-            <div className="flex aspect-[4/5] w-full max-w-[240px] items-center justify-center border border-line bg-surface">
+            <div className="flex aspect-[4/5] w-full max-w-[240px] items-center justify-center rounded-card border border-line bg-surface">
               <span className="font-mono text-xs text-ink-muted">[PENDIENTE: fotografía]</span>
             </div>
           </aside>

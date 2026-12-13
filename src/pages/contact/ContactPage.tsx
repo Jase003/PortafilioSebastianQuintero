@@ -237,12 +237,12 @@ export default function ContactPage() {
           </p>
         </header>
 
-        <div className="mt-10 grid gap-10 md:grid-cols-[1fr_280px]">
+        <div className="mt-10 grid gap-10 lg:grid-cols-12">
           {status === 'success' ? (
             <div
               role="status"
               aria-live="polite"
-              className="max-w-2xl border-l-2 border-accent bg-surface p-8"
+              className="max-w-2xl rounded-card border border-line border-l-2 border-l-accent-text bg-surface p-6 lg:col-span-8"
             >
               <h2 ref={successHeading} tabIndex={-1} className="text-2xl font-semibold tracking-tight text-ink">
                 Mensaje enviado
@@ -269,7 +269,7 @@ export default function ContactPage() {
               onSubmit={handleSubmit}
               noValidate
               aria-busy={isSubmitting}
-              className="max-w-2xl"
+              className="max-w-2xl lg:col-span-8"
             >
               <p role="status" aria-live="polite" className="sr-only">
                 {isSubmitting ? 'Enviando el mensaje…' : ''}
@@ -283,7 +283,7 @@ export default function ContactPage() {
               />
 
               {hasServerError ? (
-                <div role="alert" className="mb-6 border-l-2 border-accent-text bg-surface p-4">
+                <div role="alert" className="mb-6 rounded-card border border-line border-l-2 border-l-accent-text bg-surface p-4">
                   <p className="text-sm font-semibold text-ink">
                     {isRateLimited
                       ? 'Demasiados envíos seguidos.'
@@ -301,7 +301,7 @@ export default function ContactPage() {
                       <button
                         type="button"
                         aria-disabled
-                        className="rounded-[2px] border border-line-strong px-4 py-2 text-sm font-semibold text-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+                        className="control inline-flex min-h-11 items-center rounded-control border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink hover:bg-surface aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
                       >
                         Reintentar en {retrySeconds} s
                       </button>
@@ -309,7 +309,7 @@ export default function ContactPage() {
                       <button
                         type="button"
                         onClick={retry}
-                        className="rounded-[2px] border border-line-strong px-4 py-2 text-sm font-semibold text-ink"
+                        className="control inline-flex min-h-11 items-center rounded-control border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink hover:bg-surface"
                       >
                         Reintentar
                       </button>
@@ -322,7 +322,7 @@ export default function ContactPage() {
               ) : null}
 
               {summaryErrors.length > 0 ? (
-                <div role="alert" className="mb-6 border-l-2 border-accent-text bg-surface p-4">
+                <div role="alert" className="mb-6 rounded-card border border-line border-l-2 border-l-accent-text bg-surface p-4">
                   <p className="text-sm font-semibold text-ink">
                     Revisa {summaryErrors.length === 1 ? 'un campo' : `${summaryErrors.length} campos`}{' '}
                     antes de enviar:
@@ -360,7 +360,7 @@ export default function ContactPage() {
                     maxLength={limits.nameMax}
                     aria-invalid={errorFor('name') ? true : undefined}
                     aria-describedby={describedBy('name', 'name-help')}
-                    className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
+                    className="mt-2 w-full control min-h-11 w-full rounded-control border border-line-strong bg-surface px-4 py-3 text-base text-ink"
                   />
                   <p id="name-help" className="mt-1 text-xs text-ink-muted">
                     Entre {limits.nameMin} y {limits.nameMax} caracteres.
@@ -392,7 +392,7 @@ export default function ContactPage() {
                     maxLength={limits.emailMax}
                     aria-invalid={errorFor('email') ? true : undefined}
                     aria-describedby={describedBy('email')}
-                    className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
+                    className="mt-2 w-full control min-h-11 w-full rounded-control border border-line-strong bg-surface px-4 py-3 text-base text-ink"
                   />
                   {errorFor('email') ? (
                     <p id="email-error" className="mt-1 text-sm font-medium text-accent-text">
@@ -416,7 +416,7 @@ export default function ContactPage() {
                     aria-required="true"
                     aria-invalid={errorFor('reason') ? true : undefined}
                     aria-describedby={describedBy('reason')}
-                    className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
+                    className="mt-2 w-full control min-h-11 w-full rounded-control border border-line-strong bg-surface px-4 py-3 text-base text-ink"
                   >
                     <option value="">Selecciona una opción</option>
                     {reasonOptions.map((option) => (
@@ -446,7 +446,7 @@ export default function ContactPage() {
                       value={draft.serviceId}
                       onChange={(event) => update('serviceId', event.target.value)}
                       aria-describedby={describedBy('serviceId')}
-                      className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
+                      className="mt-2 w-full control min-h-11 w-full rounded-control border border-line-strong bg-surface px-4 py-3 text-base text-ink"
                     >
                       <option value="">Aún no lo sé</option>
                       {services.map((service) => (
@@ -482,7 +482,7 @@ export default function ContactPage() {
                     maxLength={limits.messageMax}
                     aria-invalid={errorFor('message') ? true : undefined}
                     aria-describedby={describedBy('message', 'message-help')}
-                    className="mt-2 w-full rounded-[2px] border bg-canvas px-3 py-2.5 text-base text-ink"
+                    className="mt-2 w-full control min-h-11 w-full rounded-control border border-line-strong bg-surface px-4 py-3 text-base text-ink"
                   />
                   <p id="message-help" className="mt-1 text-xs text-ink-muted">
                     Entre {limits.messageMin} y {limits.messageMax} caracteres. Indica contexto,
@@ -526,7 +526,7 @@ export default function ContactPage() {
                       aria-required="true"
                       aria-invalid={errorFor('consent') ? true : undefined}
                       aria-describedby={describedBy('consent')}
-                      className="mt-1 h-6 w-6 shrink-0 accent-[var(--accent-primary)]"
+                      className="mt-1 h-6 w-6 shrink-0 rounded-sm accent-[var(--accent-primary)]"
                     />
                     <label htmlFor="consent" className="text-sm leading-relaxed text-ink-muted">
                       Acepto la{' '}
@@ -549,7 +549,7 @@ export default function ContactPage() {
                   <button
                     type="submit"
                     aria-disabled={blocked}
-                    className="inline-flex min-h-11 items-center justify-center rounded-[2px] bg-accent px-5 py-3 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+                    className="lift inline-flex min-h-14 min-w-44 items-center justify-center rounded-control bg-accent px-5 py-3 text-sm font-semibold text-on-accent hover:bg-accent-hover aria-disabled:cursor-not-allowed sm:min-h-11"
                   >
                     {isSubmitting ? 'Enviando…' : 'Enviar mensaje'}
                   </button>
@@ -561,7 +561,7 @@ export default function ContactPage() {
             </form>
           )}
 
-          <aside className="space-y-6 border-l border-line pl-6 text-sm">
+          <aside className="space-y-6 rounded-card border border-line bg-surface p-6 text-sm lg:col-span-4 lg:max-w-xs">
             <div>
               <h2 className="text-xs font-semibold uppercase tracking-widest text-ink-muted">
                 Qué incluir
