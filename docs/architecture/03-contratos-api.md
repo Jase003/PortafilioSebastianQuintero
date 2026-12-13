@@ -1,9 +1,20 @@
 # 03 · Contratos del API
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.0 · **Fecha:** 2026-12-13
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
 **Autor:** `arquitecto` · **Estado:** propuesto
 **Vinculante para:** `frontend`, `backend`, `qa`, `devops`, `revisor`.
 **Referencias:** REQ-07, REQ-11, REQ-12, NFR-04, NFR-05, NFR-08, US-07, US-11, US-12, D-07, P-04, P-05, RG-03, RG-04.
+
+> **Revisión 1.1 (2026-12-13) — la implementación se alinea con el contrato, no al revés.** Cambios respecto a 1.0, todos ya presentes en `api/`:
+>
+> 1. **Presupuestos de tiempo por ruta** (§3.3, §7.2): contacto **9 s**, salud **2 s**, cron **8 s**. El deadline se comprueba **antes de cada dependencia** y su agotamiento responde `503 service_unavailable` con `Retry-After`, nunca una función truncada.
+> 2. **`POLICY_VERSION` opcional** (§4): si la variable existe en el servidor y no coincide con el `policyVersion` recibido → `422`, `field: policyVersion`, `code: invalid_value`.
+> 3. **Precedencia de IP** para el rate limit y **rate limit de `/api/health`** (60/min por IP, bucket propio, `429` con `Retry-After`, fail-open) — nueva §3.4 y matriz §2.
+> 4. **Catch-all `/api/*`** (§2, §9): implementado en `api/[...path].ts`; devuelve `404 not_found` con envoltura `ApiFailure`, cabeceras de seguridad, `Vary: Origin` y CORS si el origen está permitido.
+> 5. **Correo degradado** (§3.5): sin clave, remitente o destinatario no se llama al proveedor; el mensaje se persiste con `notified_at NULL` y `notification_error_code = email_not_configured`.
+> 6. **Constantes sin Zod en el navegador** (§10): `shared/contact-constants.ts` es lo único que importa el frontend; `shared/contact-contract.ts` (esquemas) es de build y servidor.
+>
+> Los `code`, los límites y los mensajes **no cambian** en esta revisión.
 
 > Este documento y `shared/contact-contract.ts` son la **misma verdad**: el archivo TypeScript es la fuente ejecutable (validación y tipos), este documento es su espejo normativo y legible. Un cambio en los límites, enums o códigos requiere actualizar ambos y este archivo primero.
 
@@ -15,7 +26,7 @@
 |---|---|
 | Estilo | REST sobre HTTPS, JSON `application/json; charset=utf-8`, respuestas siempre con envoltura `{ ok, data }` / `{ ok: false, error }` |
 | Base URL | `https://api.[DOMINIO]` (subdominio propio por CNAME a Vercel; alternativa documentada `https://[PROYECTO].vercel.app`) |
-| Rutas | `/api/contact`, `/api/health`, `/api/cron/maintenance` |
+| Rutas | `/api/contact`, `/api/health`, `/api/cron/maintenance`; cualquier otra ruta bajo `/api/` responde `404 not_found` (catch-all) |
 | Versionado | Sin prefijo de versión en el MVP. Cambios aditivos no rompen; un cambio incompatible vive en `/api/v2/*` y se mantiene la v1 el tiempo del despliegue conjunto (mismo repositorio, mismo release) |
 | Autenticación | **Ninguna** para el público: el formulario es anónimo por diseño (REQ-18 fuera de alcance). El endpoint de mantenimiento usa `Authorization: Bearer [CRON_SECRET]` |
 | Cookies / sesiones | **No se usan**. Sin `Set-Cookie`, sin `credentials: 'include'` |
@@ -31,13 +42,16 @@
 |---|---|---|---|---|---|
 | `POST` | `/api/contact` | Ninguna (origen + rate limit) | JSON o `application/x-www-form-urlencoded` (16 KB máx.) | `200` `ContactSuccess` | `400`, `403`, `413`, `415`, `422`, `429`, `500`, `503` |
 | `OPTIONS` | `/api/contact` | Ninguna | — | `204` + cabeceras CORS | `403` (origen no permitido) |
-| `GET` | `/api/health` | Ninguna | — | `200` `HealthSuccess` | `503` |
-| `HEAD` | `/api/health` | Ninguna | — | `200` (sin cuerpo) | `503` |
-| `GET` | `/api/cron/maintenance` | `Bearer [CRON_SECRET]` | — | `200` `MaintenanceSuccess` | `401`, `500`, `503` |
+| `GET` | `/api/health` | Ninguna | — | `200` `HealthSuccess` | `403`, `429`, `503` |
+| `HEAD` | `/api/health` | Ninguna | — | `200` (sin cuerpo) | `403`, `429`, `503` |
+| `OPTIONS` | `/api/health` | Ninguna | — | `204` + cabeceras CORS | `403` (origen no permitido) |
+| `GET` | `/api/cron/maintenance` | `Bearer [CRON_SECRET]` | — | `200` `MaintenanceSuccess` | `401`, `403`, `500`, `503` |
 | Cualquiera | `/api/contact`, `/api/health`, `/api/cron/maintenance` | — | — | — | `405` con `Allow` |
-| Cualquiera | Otra ruta bajo `/api/` | — | — | — | `404` `not_found` |
+| Cualquiera | Cualquier otra ruta bajo `/api/` | Ninguna | — | — | `404` `not_found` (`403` si el `Origin` no está permitido) |
 
 No existen endpoints de lectura de mensajes (ni públicos ni autenticados): el autor consulta la base de datos directamente (ADR-012).
+
+**Catch-all `/api/*` (implementado en `api/[...path].ts`):** una ruta desconocida bajo `/api/` no la responde la plataforma con un 404 vacío, sino este handler, que mantiene el contrato: `404` con `ApiFailure`, `X-Request-Id`, `Cache-Control: no-store`, `nosniff`, `Referrer-Policy`, `Vary: Origin` y eco CORS si el origen está permitido. Nunca refleja la ruta pedida ni la registra en logs. `HEAD` devuelve el mismo estado sin cuerpo; si la configuración del entorno está incompleta, igualmente responde el `404` (no un `500`).
 
 ---
 
@@ -77,8 +91,45 @@ Un humano que pulsa "enviar" dos veces rápido recibe `429` con `retryAfterSecon
 - **Tipo de contenido:** sólo `application/json` y `application/x-www-form-urlencoded` → `415 unsupported_media_type`.
 - **Sin reflexión de entrada:** los mensajes de error son de un catálogo fijo; nunca se repite el valor enviado.
 - **SQL parametrizado:** toda consulta usa parámetros; prohibido concatenar (regla de revisión).
-- **Timeout interno:** DB 5 s, correo 5 s, total de la función 10 s (`maxDuration`), que devuelve `503` antes que el límite de la plataforma.
+- **Presupuesto de tiempo:** ver §7.2. Cada ruta lleva su propio *deadline* (contacto 9 s, salud 2 s, cron 8 s) que se comprueba **antes de cada dependencia**; si se agota, se responde `503 service_unavailable` con `Retry-After`, nunca una respuesta truncada por `maxDuration`.
 - **Redacción de logs:** `log.ts` sólo acepta campos de lista blanca; `name`, `email`, `message` no son logueables (regla ESLint `no-console` + revisión).
+
+### 3.4 Resolución de IP y rate limit (normativo)
+
+La IP sólo se usa como **clave de bucket** (HMAC truncado, sin persistir la dirección). Orden de precedencia, fijo y vinculante:
+
+| Orden | Cabecera | Regla |
+|---|---|---|
+| 1 | `X-Real-IP` | Si contiene una IP única y válida |
+| 2 | `X-Forwarded-For` | **Primer valor válido** de la lista (el cliente original, no el salto intermedio) |
+| 3 | `X-Vercel-Forwarded-For` | IP única válida |
+| 4 | `CF-Connecting-IP` | IP única válida (si algún día hay CDN delante) |
+| 5 | — | `unknown` |
+
+Cada candidato se valida con `net.isIP` (IPv4/IPv6); un valor malformado o inyectado **se descarta** y se pasa al siguiente en lugar de convertirse en la clave del bucket. `unknown` agrupa a todos los clientes no identificables en un mismo bucket: es la degradación aceptada frente a confiar en un valor no verificable.
+
+**Buckets:**
+
+| Bucket | Clave | Ventana | Límite | Respuesta |
+|---|---|---|---|---|
+| Intervalo mínimo | `ip:gap:<hmac32>` | 60 s | 1 | `429` |
+| Formulario por IP | `ip:<hmac32>` | 10 min | 5 | `429` |
+| Formulario por email | `email:<sha256>` | 1 h | 3 | `429` |
+| **Salud por IP** | `health:ip:<hmac32>` | 60 s | 60 | `429` con `Retry-After` |
+
+El bucket de salud es **independiente** del formulario: un monitor cada 3–5 min consume una fracción mínima y un visitante nunca agota la cuota del monitor (ni al revés). Su contador tiene un timeout corto (500 ms) y **fail-open**: si el contador falla, `/api/health` sigue respondiendo el estado real (un contador caído no debe ocultar una base de datos caída). El `403 forbidden_origin` se evalúa **antes** del rate limit.
+
+### 3.5 Correo no configurado (arranque degradado)
+
+Si `EMAIL_DRIVER=resend` pero falta la clave, el remitente o el destinatario, **no se llama al proveedor**. El mensaje ya está persistido (el correo es posterior al `COMMIT`):
+
+- La respuesta al visitante sigue siendo `200` con `duplicate: false`: su mensaje está guardado.
+- La fila queda con `notified_at NULL` y `notification_error_code = email_not_configured` (código interno, sin PII).
+- El cron diario reintenta hasta 5 veces; mientras falte configuración, cada intento vuelve a dejar el mismo código. Al corregir las variables, el siguiente ciclo notifica.
+- `/api/health` reporta `email: "missing"` y `status: "degraded"` (nunca expone qué variable falta).
+- En desarrollo, `EMAIL_DRIVER=log` no entrega y se reporta como `missing` en el health; en el flujo de contacto marca el envío como realizado sin proveedor (sólo local).
+
+Este comportamiento es **contractual**: `backend` no debe convertir un fallo de correo en `5xx` para el visitante, y `devops` detecta la degradación por el healthcheck, no por mensajes perdidos.
 
 ---
 
@@ -92,7 +143,7 @@ Un humano que pulsa "enviar" dos veces rápido recibe `429` con `retryAfterSecon
 | `serviceId` | `string \| null` | No | `^[a-z0-9][a-z0-9-]{0,63}$`; sólo si `reason = 'freelance'` (si llega con otro motivo se ignora, no es error) | `invalid_format`, `too_long` |
 | `message` | `string` | Sí | `trim`; 20–2000 caracteres | `required`, `too_short`, `too_long` |
 | `consent` | `true` (literal) | Sí | Debe ser exactamente `true` | `consent_required` (código de campo `consent`) |
-| `policyVersion` | `string` | Sí | `^\d{4}-\d{2}-\d{2}$`; proviene de `src/content/privacy.ts` | `required`, `invalid_format` |
+| `policyVersion` | `string` | Sí | `^\d{4}-\d{2}-\d{2}$`; proviene de `src/content/privacy.ts`. Si el servidor define `POLICY_VERSION` y no coincide → error de campo `invalid_value` | `required`, `invalid_format`, `invalid_value` |
 | `website` | `string` | No | Honeypot: debe llegar vacío o ausente | — (descarte silencioso) |
 | `formElapsedMs` | `number` | No | Entero 0…86 400 000 | — (señal antispam) |
 | `Idempotency-Key` (cabecera) | `string` | No | `^[A-Za-z0-9_-]{8,64}$`; si está vacía se ignora | `invalid_format` (→ `400`) |
@@ -104,6 +155,8 @@ Notas vinculantes:
 3. **El formulario pre-renderizado no debe contener un `Idempotency-Key` fijo**: se genera en el cliente en el montaje (`crypto.randomUUID()`), de lo contrario todos los visitantes compartirían clave.
 4. La validación de email no hace *MX lookup* (coste y latencia); el rebote se gestiona en el buzón.
 5. **Coerción en la rama urlencoded:** los valores llegan como texto. `consent` se acepta como `"true"`, `"on"` o `"1"` (cualquier otro valor → `consent_required`); `formElapsedMs` se convierte a entero (`NaN` → se descarta el campo, no es error); los campos vacíos (`""`) se tratan como ausentes (`required`). `qa` debe cubrir ambos formatos con los mismos casos.
+6. **`POLICY_VERSION` es opcional y actúa como autoridad de la versión vigente.** Si la variable **no** está definida, sólo se valida el formato (comportamiento de 1.0). Si está definida en el servidor y el `policyVersion` recibido no coincide: `422`, `fields: [{ field: "policyVersion", code: "invalid_value" }]`. Una `POLICY_VERSION` malformada **impide el arranque** del handler (`ConfigError` → `503`), no se ignora: es un control de privacidad y un error de dedo debe verse en el healthcheck. Es un despliegue de configuración, nunca un valor que el cliente pueda relajar.
+7. **Longitud por puntos de código:** además de Zod, el servidor revalida `name` y `message` por *code points* antes de persistir, porque la base cuenta caracteres y Zod cuenta unidades UTF-16; una entrada con pares subrogados devuelve `422` (`too_short`) en lugar de violar un `CHECK`.
 
 ---
 
@@ -138,9 +191,9 @@ Formato único de error:
 | `415` | `unsupported_media_type` | "Formato de contenido no soportado." | No | `Content-Type` distinto de JSON/urlencoded |
 | `422` | `validation_error` | "Revisa los campos marcados." | Sí (corrigiendo) | Campos inválidos o faltantes |
 | `422` | `consent_required` | "Necesitamos tu consentimiento para tratar los datos del formulario." | Sí | `consent !== true` |
-| `429` | `rate_limited` | "Espera un momento antes de volver a enviar." | Sí (`Retry-After`) | Límite por IP, email o intervalo mínimo |
+| `429` | `rate_limited` | "Espera un momento antes de volver a enviar." | Sí (`Retry-After`) | Límite por IP, email, intervalo mínimo o salud (60/min) |
 | `500` | `internal_error` | "Algo falló en nuestro lado. Escríbenos por correo." | Sí (una vez) | Error no previsto |
-| `503` | `service_unavailable` | "El formulario no está disponible ahora mismo. Escríbenos por correo." | Sí (`Retry-After`) | Base de datos caída / mantenimiento |
+| `503` | `service_unavailable` | "El formulario no está disponible ahora mismo. Escríbenos por correo." | Sí (`Retry-After`) | Base de datos caída, configuración incompleta, mantenimiento o **presupuesto de tiempo agotado** (`deadline_exceeded`) |
 | `401` | `unauthorized` | "No autorizado." | No | Sólo `/api/cron/maintenance` |
 
 Códigos de campo (`fields[].code`): `required`, `too_short`, `too_long`, `invalid_format`, `invalid_value`, `invalid_characters`, `consent_required`.
@@ -179,9 +232,19 @@ Códigos de campo (`fields[].code`): `required`, `too_short`, `too_long`, `inval
 | Lado | Regla |
 |---|---|
 | Cliente | `AbortController` a 10 s. Reintento: **sólo** ante error de red/timeout y **con la misma** `Idempotency-Key`, máximo 1 reintento manual (botón), nunca automático en bucle |
-| Servidor → DB | `statement_timeout` 5 s |
-| Servidor → correo | 5 s; el fallo no devuelve error al visitante |
-| Función | `maxDuration: 10` s |
+| Función | `maxDuration: 10` s es el límite de la plataforma. Cada ruta declara un **deadline por debajo**: contacto **9 s**, salud **2 s**, cron **8 s** |
+| Servidor → DB | `statement_timeout` 5 s, recortado al tiempo que quede del deadline |
+| Servidor → correo | 5 s, recortado al tiempo restante; si ya no queda presupuesto, no se intenta |
+| Salud → DB | `SELECT 1` con 1,5 s dentro del deadline de 2 s |
+| Salud → contador de rate limit | 500 ms, **fail-open** |
+| Cron | purga y reintentos comparten el deadline de 8 s; si se agota, las filas pendientes quedan para el siguiente ciclo (respuesta parcial, no `503`) |
+
+**Semántica del deadline (vinculante):** el presupuesto se comprueba **antes de cada dependencia** (`assertAlive`), no sólo antes del correo. Si no queda tiempo, el handler responde `503 service_unavailable` con `Retry-After: 60` y registra `request.deadline_exceeded`; nunca deja que la plataforma corte la función sin respuesta.
+
+Dos matices que `backend` no debe alterar:
+
+- **Después del `COMMIT`** un presupuesto agotado sólo puede omitir la notificación: el mensaje está guardado y el cron lo reintenta. Nunca convierte un envío aceptado en error.
+- **Antes del `COMMIT`** un presupuesto agotado sí aborta: mejor un `503` reintentable que una escritura a medias.
 
 ---
 
@@ -329,6 +392,17 @@ paths:
                         - field: consent
                           code: consent_required
                           message: "Marca la casilla para continuar."
+                politica_desactualizada:
+                  value:
+                    ok: false
+                    error:
+                      code: validation_error
+                      message: "Revisa los campos marcados."
+                      requestId: "5f0f6a52-2c5f-4f3e-9a37-3f1a1a1a1a1a"
+                      fields:
+                        - field: policyVersion
+                          code: invalid_value
+                          message: "La versión de la política no es válida."
             text/html:
               schema: { type: string }
         '429':
@@ -370,6 +444,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthSuccess'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
     head:
@@ -379,8 +455,19 @@ paths:
       responses:
         '200':
           description: Operativo
+        '429':
+          description: Límite de 60 comprobaciones por minuto y por IP
         '503':
           description: No operativo
+    options:
+      operationId: healthPreflight
+      summary: Preflight CORS
+      tags: [ops]
+      responses:
+        '204':
+          description: Origen permitido
+        '403':
+          $ref: '#/components/responses/ForbiddenOrigin'
 
   /api/cron/maintenance:
     get:
@@ -402,8 +489,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '403':
+          $ref: '#/components/responses/ForbiddenOrigin'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/{unknown}:
+    parameters:
+      - name: unknown
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Cualquier ruta no reconocida bajo /api/
+    get:
+      operationId: unknownApiGet
+      summary: Ruta bajo /api/ no reconocida
+      description: |
+        Implementado en `api/[...path].ts`. Mantiene el sobre `ApiFailure` con
+        `code: not_found`, cabeceras de seguridad, `Vary: Origin` y eco CORS si
+        el origen está permitido. No refleja la ruta solicitada. Cualquier otro
+        método devuelve el mismo cuerpo con el mismo estado (`HEAD` sin cuerpo).
+      tags: [ops]
+      responses:
+        '403':
+          $ref: '#/components/responses/ForbiddenOrigin'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: unknownApiPost
+      summary: Ruta bajo /api/ no reconocida (cuerpo ignorado)
+      tags: [ops]
+      responses:
+        '403':
+          $ref: '#/components/responses/ForbiddenOrigin'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
 components:
   securitySchemes:
@@ -443,6 +564,10 @@ components:
         policyVersion:
           type: string
           pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          description: |
+            Versión de la política aceptada. Si el servidor define POLICY_VERSION
+            y no coincide, la respuesta es 422 con field=policyVersion,
+            code=invalid_value.
         website:
           type: string
           maxLength: 100
@@ -624,10 +749,16 @@ components:
           schema:
             $ref: '#/components/schemas/ApiError'
     ServiceUnavailable:
-      description: Dependencia no disponible
+      description: Dependencia no disponible o presupuesto de tiempo agotado
       headers:
         Retry-After:
           schema: { type: integer }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotFound:
+      description: Ruta inexistente bajo /api/ (catch-all)
       content:
         application/json:
           schema:
@@ -638,12 +769,10 @@ components:
 
 ## 10. Tipos compartidos TypeScript (contrato ejecutable)
 
-Ubicación: `shared/contact-contract.ts` (isomorfo) y `shared/api-types.ts` (envolturas).
+Ubicación: `shared/contact-constants.ts` (constantes sin dependencias, **lo único que importa el navegador**), `shared/contact-contract.ts` (esquemas Zod, build y API) y `shared/api-types.ts` (envolturas).
 
 ```ts
-// shared/contact-contract.ts
-import { z } from 'zod';
-
+// shared/contact-constants.ts — sin dependencias: entra en el bundle del cliente
 export const CONTACT_LIMITS = {
   name: { min: 2, max: 80 },
   email: { max: 254 },
@@ -659,37 +788,59 @@ export type ContactReason = (typeof CONTACT_REASONS)[number];
 
 export const SERVICE_ID_PATTERN = '^[a-z0-9][a-z0-9-]{0,63}$';
 export const POLICY_VERSION_PATTERN = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
+export const IDEMPOTENCY_KEY_PATTERN = '^[A-Za-z0-9_-]{8,64}$';
+export const EMAIL_PATTERN = '^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$';
+export const NAME_FORBIDDEN_CHARS_PATTERN = '^[^<>]+$';
+
+export const CONTACT_FIELDS = [
+  'name', 'email', 'reason', 'serviceId',
+  'message', 'consent', 'policyVersion', 'body',
+] as const;
+export type ContactField = (typeof CONTACT_FIELDS)[number];
+
+export const API_ERROR_CODES = [
+  'malformed_body', 'forbidden_origin', 'method_not_allowed', 'not_found',
+  'payload_too_large', 'unsupported_media_type', 'validation_error',
+  'consent_required', 'rate_limited', 'internal_error',
+  'service_unavailable', 'unauthorized',
+] as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export const FIELD_ERROR_CODES = [
+  'required', 'too_short', 'too_long', 'invalid_format',
+  'invalid_value', 'invalid_characters', 'consent_required',
+] as const;
+export type FieldErrorCode = (typeof FIELD_ERROR_CODES)[number];
+```
+
+```ts
+// shared/contact-contract.ts — esquemas: build y API; NUNCA se importa desde src/
+import { z } from 'zod';
+import {
+  CONTACT_REASONS, EMAIL_PATTERN, FORM_ELAPSED_MS, NAME_FORBIDDEN_CHARS_PATTERN,
+  POLICY_VERSION_PATTERN, SERVICE_ID_PATTERN, WEBSITE_MAX_LENGTH,
+} from './contact-constants';
+
+export * from './contact-constants';
 
 export const ContactRequestSchema = z
   .object({
-    name: z.string().trim().min(2).max(80).regex(/^[^<>]+$/),
-    email: z.string().trim().max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/),
+    name: z.string().trim().min(2).max(80).regex(new RegExp(NAME_FORBIDDEN_CHARS_PATTERN)),
+    email: z.string().trim().max(254).regex(new RegExp(EMAIL_PATTERN)),
     reason: z.enum(CONTACT_REASONS),
     serviceId: z.string().regex(new RegExp(SERVICE_ID_PATTERN)).max(64).nullish(),
     message: z.string().trim().min(20).max(2000),
     consent: z.literal(true),
     policyVersion: z.string().regex(new RegExp(POLICY_VERSION_PATTERN)),
-    website: z.string().max(100).optional(),      // honeypot
-    formElapsedMs: z.number().int().min(0).max(86_400_000).optional(),
+    website: z.string().max(WEBSITE_MAX_LENGTH).optional(),                 // honeypot
+    formElapsedMs: z.number().int().min(FORM_ELAPSED_MS.min).max(FORM_ELAPSED_MS.max).optional(),
   })
   .strict();
 
 export type ContactRequest = z.infer<typeof ContactRequestSchema>;
-
-export type ContactField =
-  | 'name' | 'email' | 'reason' | 'serviceId'
-  | 'message' | 'consent' | 'policyVersion' | 'body';
-
-export type ApiErrorCode =
-  | 'malformed_body' | 'forbidden_origin' | 'method_not_allowed' | 'not_found'
-  | 'payload_too_large' | 'unsupported_media_type' | 'validation_error'
-  | 'consent_required' | 'rate_limited' | 'internal_error'
-  | 'service_unavailable' | 'unauthorized';
-
-export type FieldErrorCode =
-  | 'required' | 'too_short' | 'too_long' | 'invalid_format'
-  | 'invalid_value' | 'invalid_characters' | 'consent_required';
 ```
+
+Los esquemas de respuesta completos (`ContactSuccessSchema`, `ApiFailureSchema`, `HealthDataSchema`, `MaintenanceDataSchema`) viven en el mismo archivo y son los que valida `qa`.
 
 ```ts
 // shared/api-types.ts
@@ -742,7 +893,7 @@ export type MaintenanceData = {
 
 | Consumidor | Qué importa | Regla |
 |---|---|---|
-| `frontend` | `ContactRequestSchema` (validación de ayuda), `CONTACT_LIMITS` (contadores y `maxlength`), `ApiResponse<ContactResponseData>`, `ApiErrorCode`, `FieldErrorCode` | No redefine límites ni códigos; los importa |
+| `frontend` | `shared/contact-constants.ts` (límites, patrones, códigos y mensajes) + `ApiResponse<ContactResponseData>`, `ApiErrorCode`, `FieldErrorCode` | **No importa `contact-contract.ts`** (arrastraría `zod` al bundle). Valida con `src/lib/contact-validation.ts`, que usa las mismas constantes |
 | `backend` | `ContactRequestSchema` (autoridad), `CONTACT_LIMITS`, `ApiFailure` | No escribe mensajes nuevos sin añadirlos al catálogo |
 | `qa` | Todo el archivo | Genera casos límite desde `CONTACT_LIMITS` y comprueba el catálogo completo |
 | `devops` | `HealthData`, `MaintenanceData` | Configura monitor y cron contra estos esquemas |
@@ -769,8 +920,9 @@ El contenido **no** viaja por el API: se consume en build desde `src/content/**`
 | Esquema | Vitest + Zod | `ContactRequestSchema` acepta/rechaza exactamente los casos límite (1/2/19/20/80/81/2000/2001, emails inválidos, `consent: false`, `serviceId` mal formado) |
 | Respuestas | Vitest + validación contra los esquemas de este documento (Ajv o validación manual equivalente) | Toda respuesta de ejemplo del API cumple `ApiSuccess`/`ApiFailure`; ningún error contiene campos fuera de `error.{code,message,requestId,retryAfterSeconds,fields}` |
 | Deriva documental | Test de instantáneas de constantes (`contract.limits.test.ts`) | Si alguien cambia `CONTACT_LIMITS` o un `code`, el test falla y obliga a actualizar este documento en el mismo cambio |
-| Integración | Vitest con Postgres de prueba (o dobles) | Duplicado por `idempotency_key`, `429` tras N envíos, `503` con DB caída, mensaje persistido cuando el correo falla |
-| Humo en producción | Script de `devops` | `POST` inválido → `422`; `POST` válido de prueba → `200` y fila con `status='new'`; `GET /api/health` → `200` |
+| Integración | Vitest con Postgres de prueba (o dobles) | Duplicado por `idempotency_key`, `429` tras N envíos, `503` con DB caída, mensaje persistido cuando el correo falla, `notified_at NULL` + `email_not_configured` sin configuración de correo |
+| Bordes de 1.1 | Vitest (ya en `api/**/*.test.ts`) | `POLICY_VERSION` coincidente y no coincidente (`422` `policyVersion`); presupuesto agotado antes del `COMMIT` (`503`) y después (`200` sin notificar); precedencia de IP con cabeceras malformadas; rate limit de salud (`429` + `Retry-After`) y fail-open; catch-all `/api/*` con y sin `Origin` permitido, incluido `HEAD` |
+| Humo en producción | Script de `devops` | `POST` inválido → `422`; `POST` válido de prueba → `200` y fila con `status='new'`; `GET /api/health` → `200`; `GET /api/no-existe` → `404` con `ApiFailure` |
 | Navegador | Prueba E2E opcional (H5 en `05-plan-implementacion.md`) | Envío real, estados de error y éxito anunciados |
 
 **Lado autoritativo:** el **servidor** es la autoridad de validación; `shared/contact-contract.ts` es la autoridad de la definición. El frontend no puede ampliar límites; si necesita un mensaje distinto, mapea por `code`.
@@ -787,6 +939,8 @@ El contenido **no** viaja por el API: se consume en build desde `src/content/**`
 | Añadir un `code` de error | No | El frontend debe tener un caso por defecto |
 | Renombrar/quitar un campo, cambiar límites, volver un campo obligatorio | **Sí** | `/api/v2/*` + despliegue conjunto del frontend; la v1 se retira cuando no haya clientes antiguos (aquí: inmediato, porque frontend y API se despliegan del mismo release) |
 | Cambiar el mensaje en español | No | El `code` es el contrato; el mensaje es presentación |
+| **Definir `POLICY_VERSION` en el servidor** | No (cambio operativo) | Se activa sólo después de publicar la política nueva, en el mismo release que el frontend. Los envíos con una versión anterior pasan de `200` a `422 policyVersion`: es la intención, no un fallo. Sin la variable, el comportamiento es el de 1.0 (sólo formato) |
+| Añadir una ruta o un método | No | Documentar en §2 y §9; el catch-all deja de cubrirla automáticamente |
 
 ---
 
@@ -799,4 +953,6 @@ El contenido **no** viaja por el API: se consume en build desde `src/content/**`
 5. **Sin secretos en el frontend**: ninguna variable `VITE_*` es sensible; `verify:build` lo comprueba.
 6. **Sin PII en logs**; `X-Request-Id` permite correlacionar un fallo reportado por el visitante sin pedirle datos.
 7. **Cron protegido** con `CRON_SECRET` (cabecera enviada por Vercel Cron) y respuesta sin detalles internos.
-8. **Monitoreo**: `/api/health` cada 5 min + alerta por correo; el healthcheck sólo expone booleanos.
+8. **Monitoreo**: `/api/health` cada 5 min + alerta por correo; el healthcheck sólo expone booleanos y está limitado a 60/min por IP con fail-open.
+9. **Rutas desconocidas** bajo `/api/`: `404` con el sobre del contrato y cabeceras CORS/seguridad, sin reflejar la ruta ni registrarla.
+10. **Degradación explícita**: sin configuración de correo el mensaje se guarda (nunca se pierde) y el health lo declara; el visitante no ve un error que no puede resolver.

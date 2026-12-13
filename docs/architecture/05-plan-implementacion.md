@@ -1,8 +1,10 @@
 # 05 · Plan de implementación
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.0 · **Fecha:** 2026-12-13
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
 **Autor:** `arquitecto` · **Estado:** propuesto
 **Uso:** `lead` lo usa para secuenciar y comitear; `frontend`, `backend` y `devops` para saber qué construir y en qué orden; `qa` para saber qué verificar en cada hito.
+
+> **Revisión 1.1 (2026-12-13).** Cambian criterios de "listo", no el orden de los hitos: (1) presupuesto de JS inicial **110 KB gzip por ruta** (ADR-015); (2) H5 verifica presupuestos de tiempo 9/2/8 s, `POLICY_VERSION`, precedencia de IP, rate limit de salud, catch-all `/api/*` y correo degradado; (3) H8 mide y anota el presupuesto con el artefacto real. La implementación de `feat/portfolio-mvp` ya cubre estos criterios; la revisión los hace verificables para `qa` y `revisor`.
 
 ---
 
@@ -83,10 +85,10 @@
 | Aspecto | Detalle |
 |---|---|
 | **Objetivo** | Servicio mínimo, validado, limitado y con persistencia garantizada |
-| **Rutas** | `POST/OPTIONS /api/contact`, `GET/HEAD /api/health`, `GET /api/cron/maintenance` |
-| **Archivos** | `shared/contact-contract.ts`, `shared/api-types.ts`, `api/contact.ts`, `api/health.ts`, `api/cron/maintenance.ts`, `api/_lib/{router,http,db,throttle,contact-service,email,log}.ts`, `db/migrations/0001_init.sql`, `db/maintenance/purge.sql`, `scripts/migrate.ts`, `vercel.json` |
-| **Construye** | Validación Zod, honeypot y tiempo mínimo, throttle por IP/email en BD, idempotencia con índice único, inserción transaccional, notificación Resend desacoplada con reintento, purga a 12 meses/24 h, healthcheck con `SELECT 1`, CORS por lista blanca, `X-Request-Id`, logs sin PII |
-| **Listo cuando** | Pruebas en verde para: 200 nuevo y 200 duplicado, 422 por cada campo límite, `consent_required`, 429 tras el umbral con `Retry-After`, 403 por origen, 413 por cuerpo > 16 KB, 415 por tipo no soportado, 405 con `Allow`, 503 con BD caída, mensaje persistido y `notified_at NULL` con correo caído; migración aplica sobre base vacía; `/api/health` 200/503 |
+| **Rutas** | `POST/OPTIONS /api/contact`, `GET/HEAD/OPTIONS /api/health`, `GET /api/cron/maintenance`, catch-all `/api/*` → `404` |
+| **Archivos** | `shared/contact-constants.ts`, `shared/contact-contract.ts`, `shared/api-types.ts`, `api/contact.ts`, `api/health.ts`, `api/[...path].ts`, `api/cron/maintenance.ts`, `api/_lib/{router,http,config,deadline,db,throttle,contact-service,email,log}.ts`, `db/migrations/0001_init.sql`, `db/maintenance/purge.sql`, `scripts/migrate.ts`, `vercel.json` |
+| **Construye** | Validación Zod, honeypot y tiempo mínimo, throttle por IP/email en BD, idempotencia con índice único, inserción transaccional, notificación Resend desacoplada con reintento y degradación sin configuración, purga a 12 meses/24 h, healthcheck con `SELECT 1` y rate limit propio, presupuesto de tiempo por ruta, CORS por lista blanca, `X-Request-Id`, logs sin PII |
+| **Listo cuando** | Pruebas en verde para: 200 nuevo y 200 duplicado, 422 por cada campo límite, `consent_required`, 429 tras el umbral con `Retry-After`, 403 por origen, 413 por cuerpo > 16 KB, 415 por tipo no soportado, 405 con `Allow`, 503 con BD caída, mensaje persistido y `notified_at NULL` con correo caído; migración aplica sobre base vacía; `/api/health` 200/503. **Criterios de 1.1:** presupuesto agotado antes del `COMMIT` → `503` con `Retry-After` y después → `200` sin notificar; `POLICY_VERSION` definida y distinta → `422` `policyVersion`; precedencia de IP con cabeceras malformadas → se descarta el valor; `/api/health` 60/min → `429` con `Retry-After` y fail-open si el contador falla; `/api/ruta-inexistente` → `404` con `ApiFailure`, `Vary: Origin` y CORS; sin clave/remitente/destinatario → `200`, `notified_at NULL`, `notification_error_code = email_not_configured` |
 | **Cubre** | REQ-07 (backend), NFR-04, NFR-05, US-07, US-11 (error de servidor), REQ-12 (persistencia del consentimiento) |
 | **Depende de** | ADR-003/004 aprobados; cuenta Vercel + Neon + Resend; DEP-06 |
 
@@ -118,8 +120,8 @@
 | Aspecto | Detalle |
 |---|---|
 | **Objetivo** | Demostrar OB-03 (calidad técnica) y NFR-04/NFR-05 con evidencia |
-| **Trabajo** | Revisión final de CSP (sin `unsafe-inline`), prueba de abuso (100 peticiones automatizadas → 429), prueba de accesibilidad manual (teclado, NVDA/VoiceOver), Lighthouse CI en las 7 rutas, presupuesto de peso, `npm audit`, revisión de logs sin PII, prueba de caída del correo y de la BD, verificación de retención con datos de prueba |
-| **Listo cuando** | Lighthouse ≥ 95 rendimiento y 100 accesibilidad/SEO/buenas prácticas en móvil; LCP/INP/CLS en verde; 0 violaciones axe; informe de abuso sin falsos positivos sobre un humano; evidencia archivada en `docs/qa/` |
+| **Trabajo** | Revisión final de CSP (sin `unsafe-inline`; cada script inline con su hash SHA-256), prueba de abuso (100 peticiones automatizadas → 429), prueba de accesibilidad manual (teclado, NVDA/VoiceOver), Lighthouse CI en las 7 rutas, **medición y anotación del presupuesto de JS (110 KB gzip por ruta, desglose de `01-stack.md` §10.1.1) y del peso del inicio (600 KB)**, `npm audit`, revisión de logs sin PII, prueba de caída del correo (incluido el caso "sin configuración") y de la BD, verificación de retención con datos de prueba |
+| **Listo cuando** | Lighthouse ≥ 95 rendimiento y 100 accesibilidad/SEO/buenas prácticas en móvil; LCP/INP/CLS en verde; JS inicial medido ≤ 110 KB gzip por ruta con el desglose anotado; 0 violaciones axe; informe de abuso sin falsos positivos sobre un humano; evidencia archivada en `docs/qa/` |
 | **Cubre** | NFR-01, NFR-02, NFR-04, NFR-05, OB-03 |
 
 ### H9 — Release y operación
@@ -229,12 +231,16 @@ Regla: no se comitea un hito sin sus gates en verde (AGENTS.md, pre-commit check
 ## 7. Checklist de "listo para release" (resumen ejecutable)
 
 - [ ] `npm run ci` en verde (typecheck, lint, content:check, test, build, sitemap, verify:build).
-- [ ] `dist/` con un HTML por ruta; sin `[PENDIENTE]`; sin secretos.
-- [ ] `.htaccess` con HSTS, CSP, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `ErrorDocument 404`, `DirectoryIndex`.
+- [ ] `dist/` con un HTML por ruta; sin `[PENDIENTE]`; sin secretos; `.htaccess` con `[DOMINIO]` resuelto y hashes CSP.
+- [ ] `.htaccess` con HSTS, CSP (sin `unsafe-inline`, con hashes), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `ErrorDocument 404`, `DirectoryIndex`.
 - [ ] 404 real verificado con `curl -sI`; `/proyectos/<slug>` redirige a `/<slug>/`.
+- [ ] `/api/ruta-inexistente` → `404` con `ApiFailure` y CORS (catch-all).
 - [ ] Metadatos únicos, canonical, OG 1200×630 y JSON-LD `Person` en el HTML servido.
 - [ ] `sitemap.xml` y `robots.txt` coherentes; `noindex` sólo donde corresponde.
+- [ ] JS inicial medido ≤ 110 KB gzip por ruta (inicio de referencia: 105,5 KB) y peso del inicio ≤ 600 KB, con la medición anotada.
 - [ ] Formulario: envío válido persistido, `422`/`429`/`503` verificados, sin JS → 303.
+- [ ] API responde dentro de su presupuesto (contacto 9 s, salud 2 s, cron 8 s) y devuelve `503` con `Retry-After` al agotarse, no un timeout de plataforma.
+- [ ] `/api/health` 200/503 con rate limit de 60/min; correo no configurado reportado como `degraded` y mensaje persistido.
 - [ ] Retención: purga ejecutada por cron con evidencia; `contact_throttle` vacío tras 24 h.
 - [ ] Monitor de `/` y `/api/health` activo; alerta probada.
 - [ ] Rollback ensayado; release anterior disponible.

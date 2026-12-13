@@ -1,9 +1,11 @@
 # 02 · Modelo de datos
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.0 · **Fecha:** 2026-12-13
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
 **Autor:** `arquitecto` · **Estado:** propuesto
 **Vinculante para:** `backend` (implementación), `qa` (pruebas), `devops` (respaldos y purga), `revisor` (cumplimiento).
 **Referencias:** REQ-07, REQ-12, NFR-05, NFR-07, NFR-10, US-07, US-12, D-07, P-05, RG-03, RG-09.
+
+> **Revisión 1.1 (2026-12-13).** Dos correcciones de coherencia con el código, sin cambios de esquema ni de retención: (1) `Prose` es texto plano, no Markdown (`markdown-it` retirado; §10.2); (2) se enumera el origen de `notification_error_code`, incluido `email_not_configured` cuando el correo no está configurado (§6).
 
 ---
 
@@ -241,7 +243,7 @@ sequenceDiagram
 **Reglas de integridad del flujo**
 
 1. El usuario **sólo** recibe confirmación después del `COMMIT` (evita pérdida silenciosa, US-07).
-2. Si el correo falla, el mensaje queda persistido con `notified_at = NULL` y se reintenta por cron (máximo 5 intentos). El fallo de correo **no** es un error visible para el visitante.
+2. Si el correo falla, el mensaje queda persistido con `notified_at = NULL` y `notification_error_code` con el código interno (`email_not_configured` si falta configuración, `email_timeout`, `email_auth`, etc.) y se reintenta por cron (máximo 5 intentos). El fallo de correo **no** es un error visible para el visitante.
 3. El throttle y el mensaje comparten petición pero **no** transacción: un fallo al escribir el mensaje no debe consumir cuota del throttle de forma engañosa (se ejecuta primero el throttle, con *fail-open* controlado: si el throttle falla, se permite el envío y se registra `throttle_error`).
 4. `consent_at` se fija con el reloj del servidor, nunca con datos del cliente.
 
@@ -383,7 +385,9 @@ select count(*) from contact_messages where created_at < now() - interval '12 mo
 | `evidence` | `{ label: string; url: Url }[]` | No | Verificabilidad de afirmaciones (US-04) |
 | `updatedAt` | `string` (ISO `YYYY-MM-DD`) | Sí | Alimenta `lastmod` del sitemap |
 
-`Prose` = `string` renderizado con `markdown-it` (`html: false`, `linkify: true`), permitiendo párrafos, listas, énfasis, enlaces y bloques de código. El HTML crudo **no** se permite: se escapa.
+`Prose` = `string` en **texto plano**: React lo escapa y se renderiza con saltos de línea preservados (`whitespace-pre-line`). No hay HTML, ni Markdown interpretado, ni `dangerouslySetInnerHTML`.
+
+> **Revisión 1.1 (2026-12-13).** La versión 1.0 definía `Prose` como Markdown con `markdown-it` (`html: false`). `markdown-it` se retiró por no tener ningún uso en la implementación (ver ADR-008, enmienda): hoy un `**texto**` escrito por el autor se ve literal. El tipo no cambia (`string`); sí cambia la interpretación. Si se recupera Markdown, se hace con una decisión nueva y dependencia acotada a la ruta de prosa.
 
 `src/content/projects/index.ts` es el **único** registro: importa cada proyecto, valida con Zod, ordena y exporta `projects: Project[]` y `publishedProjects: Project[]`. Añadir un proyecto = crear el archivo + una línea en el índice.
 

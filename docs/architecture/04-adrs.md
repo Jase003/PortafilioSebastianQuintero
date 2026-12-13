@@ -1,8 +1,10 @@
 # 04 · Registro de decisiones de arquitectura (ADRs)
 
-**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.0 · **Fecha:** 2026-12-13
+**Producto:** Portafolio web profesional de Sebastián Quintero · **Versión:** 1.1 · **Fecha:** 2026-12-13
 **Autor:** `arquitecto` · **Estado global:** propuesto — pendiente de validación por `lead` y `revisor`.
 **Convención:** estado `propuesto` → `aceptado` (tras validación) → `reemplazado por ADR-xxx`.
+
+> **Revisión 1.1 (2026-12-13).** Con la implementación cerrada, se añade **ADR-015** (presupuesto de JS) y se **enmiendan** ADR-002, ADR-005, ADR-006, ADR-007, ADR-008, ADR-010, ADR-011, ADR-013 y ADR-014 con una nota fechada. Las enmiendas **no cambian la decisión original**: registran cómo se materializó y corrigen afirmaciones que la implementación desmintió (peso de `zod`, `markdown-it`, `beasties`, `.htaccess`). No se reescribe el histórico.
 
 | ADR | Título | Estado |
 |---|---|---|
@@ -20,6 +22,7 @@
 | 012 | Retención de 12 meses, minimización y purga automatizada | propuesto |
 | 013 | Tema claro/oscuro sin FOUC con CSP estricta | propuesto |
 | 014 | Imágenes y fuentes optimizadas en build con presupuesto cerrado | propuesto |
+| 015 | Presupuesto de JS inicial de 110 KB gzip por ruta | propuesto |
 
 ---
 
@@ -62,6 +65,8 @@
 - Negativas: build más lento (~segundos), obligación de mantener el manifiesto de rutas a mano, la navegación cliente sigue necesitando el bundle.
 - Riesgo RT-02 (dependencia nueva) mitigado con el plan B y un spike en el hito H1.
 **Requisitos relacionados:** REQ-10, REQ-11, NFR-01, NFR-03, US-01, US-04, US-10, US-11.
+
+> **Enmienda (2026-12-13).** `vite-react-ssg` 0.9.x funciona con Vite 7 y React 19: el plan B no fue necesario. Consecuencia medida: el **runtime de hidratación del SSG viaja en el chunk compartido** y forma parte de los 95,5 KB gzip de `vendor-react` (junto con React 19, `react-dom` y `react-router`). Es el coste real de tener HTML con contenido y navegación cliente; no es separable sin renunciar al prerender o a React (ver ADR-015). La decisión de SSG se mantiene intacta.
 
 ---
 
@@ -132,6 +137,8 @@
 - Verificación de QA: `curl -sI https://[DOMINIO]/ruta-inexistente` → `404`; `curl -sI https://[DOMINIO]/proyectos/<slug>` → `301` a `.../<slug>/`; `curl -s https://[DOMINIO]/ -H 'Accept-Encoding: identity'` contiene H1 y metadatos sin JS.
 **Requisitos relacionados:** REQ-10, REQ-11, NFR-03, NFR-04, NFR-08, US-04, US-10, US-11, DEP-03.
 
+> **Enmienda (2026-12-13).** El `.htaccess` versionado en `deploy/` es una **plantilla** y no se publica tal cual: `scripts/postbuild.ts` (lifecycle de `npm run build`) resuelve `[DOMINIO]` desde `SITE_DOMAIN` o el host de `VITE_SITE_URL`, **calcula e inyecta los hashes SHA-256** de los scripts inline del SSG en `script-src`, escribe `dist/.htaccess`, genera `dist/404.html` desde `404/index.html` y crea `version.json`. El build **falla** si quedan marcadores `[DOMINIO]` o si no hay hashes. `scripts/release-htaccess.mjs` quedó **obsoleto** (copiaría la plantilla sin hashes ni dominio) y **no** es un paso del release. `verify:build` comprueba que `script-src` no contiene `unsafe-inline` y que cada script inline tiene su hash.
+
 ---
 
 ### ADR-006 — Antispam sin CAPTCHA (honeypot + tiempo + rate limit)
@@ -156,6 +163,8 @@
 - Observabilidad: se registra un contador de descartes (sin PII) para decidir si escalar a Turnstile.
 **Requisitos relacionados:** REQ-07, NFR-04, NFR-05, US-07, P-04, RG-04.
 
+> **Enmienda (2026-12-13).** La IP del visitante se resuelve con una precedencia fija: `X-Real-IP` → **primer valor válido** de `X-Forwarded-For` → `X-Vercel-Forwarded-For` → `CF-Connecting-IP` → `unknown`, validando cada candidato con `net.isIP`; un valor malformado se descarta en lugar de convertirse en la clave del bucket (`03-contratos-api.md` §3.4). Se añade un cuarto bucket, **`health:ip:<hmac32>` con 60 comprobaciones/min**, separado de los del formulario para que un monitor nunca consuma la cuota de un visitante ni al contrario; responde `429` con `Retry-After` y **fail-open** si el contador falla (un contador caído no debe ocultar una base caída). Los límites del formulario (5/10 min por IP, 60 s de intervalo, 3/h por email) no cambian.
+
 ---
 
 ### ADR-007 — Contrato compartido con Zod; OpenAPI como espejo documental
@@ -174,9 +183,11 @@
 - *tRPC/gRPC*: acoplamiento y sobreingeniería para un `POST` público.
 **Consecuencias:**
 - Positivas: una sola definición, validación idéntica en cliente y servidor, errores tipados, QA deriva casos límite de las constantes.
-- Negativas: el documento puede quedar atrás si se ignora el test de instantáneas (mitigado en CI); Zod añade ~12 KB gzip al bundle del cliente (aceptable dentro del presupuesto).
+- Negativas: el documento puede quedar atrás si se ignora el test de instantáneas (mitigado en CI); Zod añade ~12 KB gzip **sólo al bundle del API** (aceptable dentro del presupuesto).
 - Regla: cambiar el contrato exige modificar `shared`, `03-contratos-api.md` y el test en el mismo cambio.
 **Requisitos relacionados:** REQ-07, REQ-11, NFR-04, US-07, US-11.
+
+> **Enmienda (2026-12-13).** La frase de 1.0 sobre "~12 KB gzip al bundle del cliente" **no aplica**: el contrato se partió en dos archivos. `shared/contact-constants.ts` (límites, patrones, códigos y mensajes, sin dependencias) es lo único que importa el navegador; `shared/contact-contract.ts` (esquemas Zod) se usa en build y en el API y **no entra en el bundle inicial**. La autoridad y la regla de actualización conjunta se mantienen; el test de instantáneas cubre ambos archivos.
 
 ---
 
@@ -187,7 +198,7 @@
 **Decisión:**
 1. Contenido en módulos TypeScript (`src/content/**`) tipados y validados con Zod en build: `Profile`, `Project`, `Service`, `RouteMeta`, `PrivacyPolicy`.
 2. Un archivo por proyecto (`projects/<slug>.ts`) + una línea en `projects/index.ts`.
-3. Prosa larga en campos `Prose` renderizados con `markdown-it` (`html: false`), sin HTML crudo.
+3. Prosa larga en campos `Prose` renderizados **sin HTML crudo** (ver enmienda del 2026-12-13: `markdown-it` se retiró y la prosa se muestra como texto con saltos de línea preservados).
 4. `npm run content:check` valida: longitudes SEO (≤ 60/≤ 160), unicidad de títulos/descripciones/slugs, enums, URLs `https`, enlaces no vacíos ni `"#"`, y detecta `[PENDIENTE]`.
 5. En release (`STRICT_CONTENT=1`) el build **falla** si queda `[PENDIENTE]` o contenido ficticio detectable (campos obligatorios vacíos).
 **Alternativas consideradas:**
@@ -197,9 +208,11 @@
 - *Contenido embebido en componentes*: viola NFR-07 explícitamente.
 **Consecuencias:**
 - Positivas: errores en build y no en producción; autocompletado en el editor; una sola fuente para perfil, CV y JSON-LD (RG-08); añadir proyecto no requiere lógica.
-- Negativas: el autor debe escribir TS (declaró soltura con React); cada cambio de contenido requiere build + release; `markdown-it` añade ~14 KB gzip a las rutas de prosa (presupuesto lo absorbe).
+- Negativas: el autor debe escribir TS (declaró soltura con React); cada cambio de contenido requiere build + release. (Sin `markdown-it`, el peso de prosa ya no existe; ver enmienda.)
 - La fase 2 (blog) reutiliza el patrón con un `Post` tipado, sin rediseño.
 **Requisitos relacionados:** REQ-03, REQ-04, REQ-05, REQ-06, NFR-07, OB-02, OB-04, RG-06, RG-08, D-11.
+
+> **Enmienda (2026-12-13).** `markdown-it` **se retiró**: no había ninguna importación en `src/` y la prosa de los casos de estudio se renderiza como texto con saltos de línea preservados (`whitespace-pre-line`), escapada por React. La afirmación de 1.0 sobre "~14 KB gzip a las rutas de prosa" queda sin efecto. Si el autor escribe Markdown, hoy se verá literal: la decisión vigente es **texto plano**; recuperar el render es una decisión nueva (dependencia de la ruta de prosa, `html: false`, medida contra el presupuesto de ADR-015) y no una deuda implícita.
 
 ---
 
@@ -244,6 +257,13 @@
 - Negativas: dependencia del panel del proveedor; riesgo de configurar un entorno y olvidar otro (mitigado con `/api/health` y checklist de release).
 **Requisitos relacionados:** NFR-04, NFR-05, REQ-07, DEP-06, AGENTS.md (regla 6).
 
+> **Enmienda (2026-12-13).** La configuración se centraliza en `api/_lib/config.ts`, único módulo que lee `process.env`; los errores listan **nombres**, nunca valores.
+> - **Obligatorias:** `DATABASE_URL`, `IP_HASH_PEPPER`, `ALLOWED_ORIGINS` (si falta alguna, `ConfigError` → `503`, sin `500`).
+> - **`POLICY_VERSION` (nueva, opcional):** si está definida debe cumplir `YYYY-MM-DD` y pasa a ser la **autoridad** de la versión aceptada (discrepancia → `422 policyVersion`). Un valor malformado **impide el arranque** en lugar de desactivar el control en silencio: es un control de privacidad y un error de dedo debe verse en `/api/health`. Sin la variable, se mantiene el comportamiento de 1.0 (sólo formato).
+> - **`APP_VERSION`:** opcional; `0.0.0` si falta. Se reporta en `/api/health`.
+> - **`SITE_DOMAIN` (build, no runtime):** host con el que `postbuild` resuelve `[DOMINIO]`; si falta, se deriva de `VITE_SITE_URL`.
+> - Las variables de correo (`RESEND_API_KEY`, `CONTACT_FROM_EMAIL`, `CONTACT_TO_EMAIL`) siguen siendo opcionales: su ausencia **degrada** el servicio, no lo tumba (ADR-011).
+
 ---
 
 ### ADR-011 — Correo transaccional por HTTP API (Resend) desacoplado del guardado
@@ -265,6 +285,8 @@
 - Positivas: fiabilidad de entrega, reintentos, trazabilidad por `submissionId`, sin pérdida de mensajes.
 - Negativas: dependencia de un tercero y de la verificación de dominio (AS-03); riesgo de spam en dominio nuevo (RT-08) mitigado con SPF/DKIM/DMARC y contenido sobrio.
 **Requisitos relacionados:** REQ-07, NFR-05, US-07, DEP-06, S-07, RG-03.
+
+> **Enmienda (2026-12-13).** Se explicita el **arranque degradado**: si `EMAIL_DRIVER=resend` y falta la clave, el remitente o el destinatario, **no se llama al proveedor**. El mensaje ya está persistido, así que la respuesta al visitante sigue siendo `200`; la fila queda con `notified_at NULL` y `notification_error_code = email_not_configured`, y el cron reintenta hasta 5 veces (mientras falte configuración, el reintento vuelve a fallar con el mismo código). `/api/health` reporta `email: "missing"` y `status: "degraded"` sin revelar qué variable falta. `EMAIL_DRIVER=log` no entrega y también se reporta como `missing`. Un fallo de correo, en cualquier forma, **nunca** se convierte en `5xx` para el visitante.
 
 ---
 
@@ -311,6 +333,8 @@
 - Negativas: una petición bloqueante de ~0,4 KB antes del render (mitigada por HTTP/2 y caché); si falla, el sitio queda en tema claro (degradación aceptable).
 **Requisitos relacionados:** REQ-09, NFR-02, NFR-04, US-09, R-04, D-10.
 
+> **Enmienda (2026-12-13).** `theme-init.js` sigue siendo externo y no aporta hashes. La CSP **sí** contiene hashes SHA-256 porque el SSG emite **3 scripts inline** (estado de hidratación y datos de ruta): `postbuild` los detecta, calcula sus hashes y los inyecta en `script-src`, y `verify:build` falla si falta alguno o si aparece `unsafe-inline`. `beasties` (critical CSS) está **desactivado** para que no haya `<style>` inline: `style-src 'self'` se cumple y no se necesitan hashes de estilo.
+
 ---
 
 ### ADR-014 — Imágenes y fuentes optimizadas en build con presupuesto cerrado
@@ -323,7 +347,7 @@
 3. Hero/retrato con `fetchpriority="high"`; el resto `loading="lazy" decoding="async"`.
 4. Open Graph: `public/og/*.jpg` 1200×630, ≤ 200 KB, generadas una vez y versionadas.
 5. Fuentes **autohospedadas**, una familia variable, subset latino `woff2`, `preload` de un único archivo, `font-display: swap` y métricas de fallback (`size-adjust`) para CLS.
-6. Gates en CI: JS inicial ≤ 95 KB gzip, CSS ≤ 20 KB, fuentes ≤ 60 KB, peso del inicio ≤ 600 KB, imagen LCP ≤ 120 KB.
+6. Gates en CI: JS inicial ≤ **110 KB gzip por ruta**, CSS ≤ 20 KB, fuentes ≤ 60 KB, peso del inicio ≤ 600 KB, imagen LCP ≤ 120 KB.
 **Alternativas consideradas:**
 - *CDN de imágenes (Cloudinary/Imgix)*: coste y terceros; innecesario con 6 imágenes.
 - *Optimización manual por el autor*: no verificable y propensa a olvidos.
@@ -333,3 +357,29 @@
 - Positivas: presupuesto medible y verificado en CI, sin dependencias de runtime, imágenes correctas por dispositivo.
 - Negativas: build más lento (sharp) y binarios nativos en CI (precompilados); el autor no puede subir una imagen sin rebuild (aceptado: flujo de release).
 **Requisitos relacionados:** NFR-01, NFR-03, REQ-10, US-10, OB-03.
+
+> **Enmienda (2026-12-13).** El gate de JS se fija en **110 KB gzip por ruta** (ADR-015) tras medir 105,5 KB en el inicio. CSS ≤ 20 KB, fuentes ≤ 60 KB, peso total del inicio ≤ 600 KB e imagen LCP ≤ 120 KB **se mantienen**. La medición de JS gzip es hoy un paso del release (artefacto de `dist/assets`), no un gate automático de `verify:build`; automatizarlo es deuda opcional de `devops`.
+
+---
+
+### ADR-015 — Presupuesto de JS inicial de 110 KB gzip por ruta
+
+**Estado:** propuesto · **Fecha:** 2026-12-13
+**Contexto:** ADR-014 y `01-stack.md` fijaban en la versión 1.0 un presupuesto de 95 KB gzip por ruta. La medición del build de producción (2026-12-13) da **105,5 KB** en el inicio: `vendor-react` **95,5 KB** (React 19 + `react-dom` + `react-router` + runtime de `vite-react-ssg`) + `app` **10,0 KB**. Las rutas restantes se cargan en su propio chunk (`ContactPage` 5,4 KB; resto ≤ 1,3 KB). Antes de aceptar el desvío se aplicaron dos reducciones reales: sacar `zod` del navegador (constantes en `shared/contact-constants.ts`) y retirar `markdown-it` (sin uso). Aun así, el 90 % del peso del inicio es el núcleo del framework elegido.
+**Decisión:**
+1. El presupuesto vinculante pasa a **≤ 110 KB gzip de JS inicial por ruta**, medido sobre el artefacto de producción. El inicio queda con **4,5 KB de margen** frente a los 105,5 KB medidos.
+2. El resto de presupuestos no cambia: CSS ≤ 20 KB, fuentes ≤ 60 KB, inicio ≤ 600 KB, imagen LCP ≤ 120 KB (ADR-014), LCP/INP/CLS de NFR-01.
+3. Se mide **por ruta y en la primera visita**, no como suma de todos los chunks.
+4. Cualquier dependencia nueva que entre en el camino del inicio exige medición y, si compromete el margen, una ADR. **No se sube el número por conveniencia.**
+5. La medición se registra en el release; automatizarla en CI queda como mejora de `devops`.
+**Alternativas consideradas:**
+- *SSR/Next.js o cualquier render en servidor para reducir el runtime de hidratación*: descartado por C-3 (Hostinger no ejecuta Node) y porque contradice ADR-001/ADR-003; movería el coste al servidor y añadiría un proveedor.
+- *Preact + `preact/compat`*: reduciría el núcleo de forma apreciable, pero cambia el framework aprobado sin requisito que lo pida, arriesga compatibilidad con `vite-react-ssg`/`react-router` y exigiría un spike con medición real. **Se reserva** como opción de emergencia si un requisito futuro no cabe en 110 KB; no se adopta por una cifra.
+- *Eliminar la hidratación o el router*: rompe la navegación cliente, los filtros de proyectos y el formulario con JS (US-02, US-03, US-07); el ahorro no compensa la pérdida funcional.
+- *Subir el presupuesto a 120–150 KB "por si acaso"*: elimina la señal de alarma y no está justificado por ninguna medición.
+- *Micro-optimizar el runtime del SSG (vendor splitting manual, `preact` selectivo, árbol podado)*: frágil, difícil de mantener y sin garantía de ahorro; se prefiere un presupuesto honesto.
+**Consecuencias:**
+- Positivas: presupuesto medible y realista; el margen queda explícito y defendible; se documenta el suelo del stack en lugar de fingir que se puede bajar sin coste.
+- Negativas: menos holgura para funcionalidad futura en el inicio (RT-13); si el margen se agota, la conversación deja de ser "optimizar" y pasa a ser "cambiar de framework", que es una decisión de producto y arquitectura, no de implementación.
+- Trazabilidad: QA y `revisor` comparan la medición de cada release contra 110 KB y contra la tabla de `01-stack.md` §10.1.1.
+**Requisitos relacionados:** NFR-01, NFR-03, C-7, OB-03, ADR-001, ADR-002, ADR-014.
