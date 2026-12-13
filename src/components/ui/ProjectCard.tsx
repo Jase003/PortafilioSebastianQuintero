@@ -1,3 +1,4 @@
+/* eslint-disable jsx-a11y/no-redundant-roles */
 import { Link } from 'react-router-dom'
 import type { Project } from '@/content/types'
 import { formatYear } from '@/lib/format'
@@ -36,7 +37,7 @@ export function ProjectCard({ project }: { project: Project }) {
 
         <p className="mt-2 flex-1 text-sm leading-relaxed text-ink-muted">{project.summary}</p>
 
-        <ul className="mt-4 flex flex-wrap gap-2" aria-label="Tecnologías">
+        <ul className="mt-4 flex flex-wrap gap-2" aria-label="Tecnologías" role="list">
           {project.technologies.map((tech) => (
             <li
               key={tech}

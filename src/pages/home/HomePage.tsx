@@ -1,3 +1,4 @@
+/* eslint-disable jsx-a11y/no-redundant-roles */
 import { Link } from 'react-router-dom'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { Seo } from '@/components/seo/Seo'
@@ -23,13 +24,14 @@ const codeLines = [
     ),
   },
   { content: <>base: &apos;accesibilidad&apos;,</> },
-  { content: <>stack: [&apos;React&apos;, &apos;TS&apos;, &apos;Vite&apos;],</> },
+  { content: <>stack: [&apos;React&apos;, &apos;JS&apos;, &apos;Vite&apos;],</> },
   { content: <>salida: &apos;SSG&apos;,</> },
   { content: <>{"}"}</> },
 ]
 
 export default function HomePage() {
-  const list = sortedProjects().slice(0, 2)
+  const featured = sortedProjects().filter((project) => project.featured)
+  const list = featured.length > 0 ? featured.slice(0, 2) : sortedProjects().slice(0, 2)
 
   const person = {
     '@context': 'https://schema.org',
@@ -114,7 +116,7 @@ export default function HomePage() {
           <h2 id="enfoque" className="text-2xl font-semibold tracking-tight text-ink">
             Cómo trabajo
           </h2>
-          <ol className="mt-8 grid list-none gap-5 p-0 md:grid-cols-2 lg:grid-cols-12">
+          <ol className="mt-8 grid list-none gap-5 p-0 md:grid-cols-2 lg:grid-cols-12" role="list">
             {profile.approach.map((item, index) => (
               <li
                 key={item}
@@ -182,7 +184,7 @@ export default function HomePage() {
           <p className="mt-2 max-w-2xl text-sm text-ink-muted">
             Trabajo acotado, con alcance y entregables definidos antes de empezar.
           </p>
-          <ul className="mt-8 grid list-none gap-5 p-0 md:grid-cols-2">
+          <ul className="mt-8 grid list-none gap-5 p-0 md:grid-cols-2" role="list">
             {services.map((service) => (
               <li key={service.id} className="lift rounded-card border border-line bg-surface p-6">
                 <div className="flex items-start gap-4">
