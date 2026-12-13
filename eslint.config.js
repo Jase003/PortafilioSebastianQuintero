@@ -57,6 +57,44 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/components/sections/**/*.{ts,tsx}', 'src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@/content/profile',
+                '@/content/projects',
+                '@/content/services',
+                '@/content/privacy',
+                '@/content/site',
+                '@/content/route-meta',
+              ],
+              message:
+                'Los componentes presentacionales reciben datos por props; no importan contenido.',
+              allowTypeImports: true,
+            },
+            {
+              group: [
+                '@/lib/contact-client',
+                '@/lib/contact-validation',
+                '@/lib/theme',
+                '@/lib/seo',
+                '@/pages/*',
+                '@/layouts/*',
+              ],
+              message:
+                'Los componentes presentacionales no importan API, tema, SEO ni páginas.',
+              allowTypeImports: true,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.test.{ts,tsx}', 'vitest.setup.ts'],
     languageOptions: {
       globals: { ...globals.node, ...globals.browser },
