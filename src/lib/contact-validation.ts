@@ -71,6 +71,12 @@ export function validateContact(draft: ContactDraft): FieldError[] {
 
 /** Mensaje global (no asociado a un campo) para un código del API. */
 export function messageForCode(code: string): string {
+  const local: Record<string, string> = {
+    policy_version_mismatch:
+      'La política de privacidad cambió mientras tenías el formulario abierto. Recarga la página y vuelve a enviar.',
+    request_timeout: 'El envío tardó demasiado. Revisa tu conexión e inténtalo de nuevo.',
+  }
+  if (code in local) return local[code]!
   if (code in ERROR_MESSAGES) {
     return ERROR_MESSAGES[code as keyof typeof ERROR_MESSAGES]
   }

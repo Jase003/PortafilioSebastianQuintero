@@ -84,6 +84,8 @@ export default function ContactPage() {
   const messageRef = useRef<HTMLTextAreaElement>(null)
   const consentRef = useRef<HTMLInputElement>(null)
   const successHeading = useRef<HTMLHeadingElement>(null)
+  const rateLimitAnnouncement = useRef<HTMLParagraphElement>(null)
+  const previousRetry = useRef(0)
   const mountedAt = useRef<number>(0)
   const idempotencyKey = useRef<string | null>(null)
 
@@ -111,6 +113,18 @@ export default function ContactPage() {
   useEffect(() => {
     if (status === 'success') successHeading.current?.focus()
   }, [status])
+
+  // Anuncia solo el inicio y el fin del bloqueo, nunca cada segundo.
+  useEffect(() => {
+    const region = rateLimitAnnouncement.current
+    if (!region) return
+    if (retrySeconds > 0 && previousRetry.current === 0) {
+      region.textContent = 'Demasiados envíos seguidos. Espera antes de reintentar.'
+    } else if (retrySeconds === 0 && previousRetry.current > 0 && serverCode === 'rate_limited') {
+      region.textContent = 'Ya puedes volver a enviar el mensaje.'
+    }
+    previousRetry.current = retrySeconds
+  }, [retrySeconds, serverCode])
 
   function errorFor(field: FormField): FieldError | undefined {
     return errors.find((error) => error.field === field)
@@ -177,10 +191,11 @@ export default function ContactPage() {
     }
 
     if (result.kind === 'validation') {
+      const policyIssue = result.errors.some((error) => error.field === 'policyVersion')
       setErrors(result.errors)
       setStatus('error')
-      setServerCode('validation_error')
-      focusFirstError(result.errors)
+      setServerCode(policyIssue ? 'policy_version_mismatch' : 'validation_error')
+      if (!policyIssue) focusFirstError(result.errors)
       return
     }
 
@@ -203,6 +218,7 @@ export default function ContactPage() {
   const isSubmitting = status === 'submitting'
   const blocked = isSubmitting || retrySeconds > 0
   const hasServerError = status === 'error' && serverCode !== '' && summaryErrors.length === 0
+  const isRateLimited = retrySeconds > 0
 
   return (
     <>
@@ -248,20 +264,29 @@ export default function ContactPage() {
             >
               <p role="status" aria-live="polite" className="sr-only">
                 {isSubmitting ? 'Enviando el mensaje…' : ''}
-                {retrySeconds > 0
-                  ? `Demasiados envíos seguidos. Podrás volver a enviar en ${retrySeconds} segundos.`
-                  : ''}
               </p>
+              {/* Región separada: la cuenta atrás no se anuncia cada segundo. */}
+              <p
+                ref={rateLimitAnnouncement}
+                role="status"
+                aria-live="assertive"
+                className="sr-only"
+              />
 
               {hasServerError ? (
                 <div role="alert" className="mb-6 border-l-2 border-accent-text bg-surface p-4">
                   <p className="text-sm font-semibold text-ink">
-                    {retrySeconds > 0
-                      ? `Espera ${retrySeconds} s antes de volver a enviar.`
+                    {isRateLimited
+                      ? 'Demasiados envíos seguidos.'
                       : messageForCode(serverCode)}
                   </p>
+                  {isRateLimited ? (
+                    <p aria-hidden="true" className="mt-1 text-sm text-ink-muted">
+                      Podrás reintentar en {retrySeconds} s.
+                    </p>
+                  ) : null}
                   <div className="mt-3 flex flex-wrap items-center gap-4">
-                    {retrySeconds > 0 ? (
+                    {isRateLimited ? (
                       <button
                         type="button"
                         aria-disabled
