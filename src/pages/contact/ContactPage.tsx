@@ -9,11 +9,12 @@ import { submitContact } from '@/lib/contact-client'
 import {
   limits,
   messageForCode,
+  messageForField,
   validateContact,
   type ContactDraft,
-  type ContactField,
   type ContactReason,
   type FieldError,
+  type FormField,
 } from '@/lib/contact-validation'
 
 const meta = routeMeta[4]!
@@ -26,7 +27,7 @@ const reasonOptions: { value: ContactReason; label: string }[] = [
   { value: 'other', label: 'Otro motivo' },
 ]
 
-const fieldOrder: ContactField[] = ['name', 'email', 'reason', 'message', 'consent']
+const fieldOrder: FormField[] = ['name', 'email', 'reason', 'message', 'consent']
 
 export default function ContactPage() {
   const [searchParams] = useSearchParams()
@@ -86,11 +87,11 @@ export default function ContactPage() {
     if (status === 'success') successHeading.current?.focus()
   }, [status])
 
-  function errorFor(field: ContactField): FieldError | undefined {
+  function errorFor(field: FormField): FieldError | undefined {
     return errors.find((error) => error.field === field)
   }
 
-  function describedBy(field: ContactField, helpId?: string): string | undefined {
+  function describedBy(field: FormField, helpId?: string): string | undefined {
     const ids = [helpId, errorFor(field) ? `${field}-error` : undefined].filter(Boolean)
     return ids.length > 0 ? ids.join(' ') : undefined
   }
@@ -224,7 +225,7 @@ export default function ContactPage() {
                     ? `Espera ${retrySeconds} s antes de volver a enviar.`
                     : messageForCode(serverCode)}
                 </p>
-                {serverCode === 'unavailable' || serverCode === 'internal_error' ? (
+                {serverCode === 'service_unavailable' || serverCode === 'internal_error' ? (
                   <p className="mt-2 text-sm text-ink-muted">
                     También puedes escribir directamente al correo indicado en la política de
                     privacidad.
@@ -243,7 +244,7 @@ export default function ContactPage() {
                   {summaryErrors.map((error) => (
                     <li key={`${error.field}-${error.code}`}>
                       <a href={`#${error.field}`} className="text-ink-muted">
-                        {labelFor(error.field)}: {messageForCode(error.code)}
+                        {labelFor(error.field)}: {messageForField(error.field, error.code)}
                       </a>
                     </li>
                   ))}
@@ -274,7 +275,7 @@ export default function ContactPage() {
                 </p>
                 {errorFor('name') ? (
                   <p id="name-error" className="mt-1 text-sm font-medium text-accent-text">
-                    {messageForCode(errorFor('name')!.code)}
+                    {messageForField('name', errorFor('name')!.code)}
                   </p>
                 ) : null}
               </div>
@@ -299,7 +300,7 @@ export default function ContactPage() {
                 />
                 {errorFor('email') ? (
                   <p id="email-error" className="mt-1 text-sm font-medium text-accent-text">
-                    {messageForCode(errorFor('email')!.code)}
+                    {messageForField('email', errorFor('email')!.code)}
                   </p>
                 ) : null}
               </div>
@@ -328,7 +329,7 @@ export default function ContactPage() {
                 </select>
                 {errorFor('reason') ? (
                   <p id="reason-error" className="mt-1 text-sm font-medium text-accent-text">
-                    {messageForCode(errorFor('reason')!.code)}
+                    {messageForField('reason', errorFor('reason')!.code)}
                   </p>
                 ) : null}
               </div>
@@ -381,7 +382,7 @@ export default function ContactPage() {
                 </p>
                 {errorFor('message') ? (
                   <p id="message-error" className="mt-1 text-sm font-medium text-accent-text">
-                    {messageForCode(errorFor('message')!.code)}
+                    {messageForField('message', errorFor('message')!.code)}
                   </p>
                 ) : null}
               </div>
@@ -423,7 +424,7 @@ export default function ContactPage() {
                 </div>
                 {errorFor('consent') ? (
                   <p id="consent-error" className="mt-1 text-sm font-medium text-accent-text">
-                    {messageForCode(errorFor('consent')!.code)}
+                    {messageForField('consent', errorFor('consent')!.code)}
                   </p>
                 ) : null}
               </div>

@@ -1,9 +1,10 @@
-import type { FieldError } from './contact-validation'
+import type { ApiFailure, ApiSuccess, ContactResponseData } from '@shared/api-types'
+import type { ContactReason, FieldErrorCode, ContactField } from '@shared/contact-contract'
 
 export interface ContactPayload {
   name: string
   email: string
-  reason: 'job' | 'freelance' | 'other'
+  reason: ContactReason
   serviceId?: string
   message: string
   consent: true
@@ -12,9 +13,15 @@ export interface ContactPayload {
   formElapsedMs: number
 }
 
+export interface ServerFieldIssue {
+  field: ContactField
+  code: FieldErrorCode
+  message?: string
+}
+
 export type SubmitResult =
   | { ok: true; duplicate: boolean; submissionId: string }
-  | { ok: false; kind: 'validation'; errors: FieldError[] }
+  | { ok: false; kind: 'validation'; errors: ServerFieldIssue[] }
   | { ok: false; kind: 'rate_limited'; retryAfterSeconds: number }
   | { ok: false; kind: 'server'; code: string }
 
@@ -43,28 +50,32 @@ export async function submitContact(payload: ContactPayload): Promise<SubmitResu
     })
 
     const data = (await response.json().catch(() => null)) as
-      | { ok?: boolean; data?: { duplicate?: boolean; submissionId?: string }; error?: { code?: string; fields?: FieldError[]; retryAfterSeconds?: number } }
+      | ApiSuccess<ContactResponseData>
+      | ApiFailure
       | null
 
     if (response.ok && data?.ok) {
       return {
         ok: true,
-        duplicate: Boolean(data.data?.duplicate),
-        submissionId: data.data?.submissionId ?? '',
+        duplicate: data.data.duplicate,
+        submissionId: data.data.submissionId,
       }
     }
 
+    const failure = data && !data.ok ? data.error : null
+
     if (response.status === 429) {
-      const retry = data?.error?.retryAfterSeconds ?? Number(response.headers.get('Retry-After') ?? 30)
-      return { ok: false, kind: 'rate_limited', retryAfterSeconds: Number.isFinite(retry) ? retry : 30 }
+      const headerRetry = Number(response.headers.get('Retry-After') ?? '')
+      const retry = failure?.retryAfterSeconds ?? (Number.isFinite(headerRetry) ? headerRetry : 30)
+      return { ok: false, kind: 'rate_limited', retryAfterSeconds: retry > 0 ? retry : 30 }
     }
 
-    if (response.status === 422 && data?.error?.fields) {
-      return { ok: false, kind: 'validation', errors: data.error.fields }
+    if (response.status === 422 && failure?.fields && failure.fields.length > 0) {
+      return { ok: false, kind: 'validation', errors: failure.fields }
     }
 
-    return { ok: false, kind: 'server', code: data?.error?.code ?? 'internal_error' }
+    return { ok: false, kind: 'server', code: failure?.code ?? 'internal_error' }
   } catch {
-    return { ok: false, kind: 'server', code: 'unavailable' }
+    return { ok: false, kind: 'server', code: 'service_unavailable' }
   }
 }

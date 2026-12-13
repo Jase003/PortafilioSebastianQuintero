@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { validateContact, messageForCode, type ContactDraft } from './contact-validation'
+import {
+  validateContact,
+  messageForCode,
+  messageForField,
+  type ContactDraft,
+} from './contact-validation'
 
 const valid: ContactDraft = {
   name: 'Ana María',
@@ -66,7 +71,7 @@ describe('validateContact', () => {
 
 describe('messageForCode', () => {
   it('traduce códigos conocidos', () => {
-    expect(messageForCode('required')).toMatch(/obligatorio/i)
+    expect(messageForField('name', 'required')).toMatch(/obligatorio/i)
     expect(messageForCode('rate_limited')).toMatch(/espera/i)
   })
 

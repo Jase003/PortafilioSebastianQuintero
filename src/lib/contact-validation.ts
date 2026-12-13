@@ -1,4 +1,21 @@
-export type ContactReason = 'job' | 'freelance' | 'other'
+import {
+  CONTACT_LIMITS,
+  EMAIL_PATTERN,
+  ERROR_MESSAGES,
+  NAME_FORBIDDEN_CHARS_PATTERN,
+  fieldErrorMessage,
+  type ContactField,
+  type ContactReason,
+  type FieldErrorCode,
+} from '@shared/contact-contract'
+
+export type { ContactField, ContactReason }
+
+/** Campos editables del formulario (excluye policyVersion y body, que no se editan). */
+export type FormField = Extract<
+  ContactField,
+  'name' | 'email' | 'reason' | 'serviceId' | 'message' | 'consent'
+>
 
 export interface ContactDraft {
   name: string
@@ -10,22 +27,21 @@ export interface ContactDraft {
   website: string
 }
 
-export type ContactField = 'name' | 'email' | 'reason' | 'serviceId' | 'message' | 'consent'
-
 export interface FieldError {
-  field: ContactField | 'body'
-  code: string
+  field: ContactField
+  code: FieldErrorCode
 }
 
 export const limits = {
-  nameMin: 2,
-  nameMax: 80,
-  emailMax: 254,
-  messageMin: 20,
-  messageMax: 2000,
+  nameMin: CONTACT_LIMITS.name.min,
+  nameMax: CONTACT_LIMITS.name.max,
+  emailMax: CONTACT_LIMITS.email.max,
+  messageMin: CONTACT_LIMITS.message.min,
+  messageMax: CONTACT_LIMITS.message.max,
 } as const
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+const emailPattern = new RegExp(EMAIL_PATTERN)
+const nameCharsPattern = new RegExp(NAME_FORBIDDEN_CHARS_PATTERN)
 
 export function validateContact(draft: ContactDraft): FieldError[] {
   const errors: FieldError[] = []
@@ -34,7 +50,7 @@ export function validateContact(draft: ContactDraft): FieldError[] {
   if (!name) errors.push({ field: 'name', code: 'required' })
   else if (name.length < limits.nameMin) errors.push({ field: 'name', code: 'too_short' })
   else if (name.length > limits.nameMax) errors.push({ field: 'name', code: 'too_long' })
-  else if (/[<>]/.test(name)) errors.push({ field: 'name', code: 'invalid_characters' })
+  else if (!nameCharsPattern.test(name)) errors.push({ field: 'name', code: 'invalid_characters' })
 
   const email = draft.email.trim()
   if (!email) errors.push({ field: 'email', code: 'required' })
@@ -53,24 +69,15 @@ export function validateContact(draft: ContactDraft): FieldError[] {
   return errors
 }
 
-export const fieldErrorMessages: Record<string, string> = {
-  required: 'Este campo es obligatorio.',
-  too_short: 'El valor es demasiado corto.',
-  too_long: 'El valor supera la longitud máxima permitida.',
-  invalid_characters: 'El nombre no puede incluir los caracteres < ni >.',
-  invalid_format: 'Introduce una dirección de correo válida.',
-  invalid_value: 'Selecciona una opción válida.',
-  consent_required: 'Necesito tu consentimiento para tratar el mensaje.',
-  rate_limited: 'Has enviado varios mensajes seguidos. Espera un momento antes de reintentar.',
-  forbidden_origin: 'El envío no se pudo verificar. Recarga la página e inténtalo de nuevo.',
-  payload_too_large: 'El mensaje es demasiado largo.',
-  unsupported_media_type: 'El formato del envío no es válido.',
-  validation_error: 'Revisa los campos marcados.',
-  not_found: 'El servicio de contacto no está disponible.',
-  internal_error: 'No se pudo completar el envío. Inténtalo de nuevo en unos minutos.',
-  unavailable: 'El servicio de contacto no responde en este momento.',
+/** Mensaje global (no asociado a un campo) para un código del API. */
+export function messageForCode(code: string): string {
+  if (code in ERROR_MESSAGES) {
+    return ERROR_MESSAGES[code as keyof typeof ERROR_MESSAGES]
+  }
+  return 'No se pudo completar el envío. Inténtalo de nuevo en unos minutos.'
 }
 
-export function messageForCode(code: string): string {
-  return fieldErrorMessages[code] ?? 'No se pudo completar el envío. Inténtalo de nuevo.'
+/** Mensaje de un error asociado a un campo, resuelto por el contrato compartido. */
+export function messageForField(field: ContactField, code: string): string {
+  return fieldErrorMessage(field, code as FieldErrorCode)
 }
