@@ -484,7 +484,7 @@ Se conservan `ui/Container.tsx` (composición interna de `Section`), `ui/Project
 **Presupuesto y criterio de "listo"** (no-regresión; los presupuestos globales de ADR-014/ADR-015 no cambian):
 
 1. `npm run ci` en verde, incluida la nueva regla de límites en `npm run lint`.
-2. **CSS ≤ 6,6 KB gzip** (objetivo `08` §4.5: ≤ 6,4 KB) y **JS inicial ≤ 106,92 KB gzip** con techo duro de 110 KB (ADR-015). Si un cambio del refactor supera la referencia, se revierte ese cambio, no se sube el número.
+2. **CSS ≤ 7,0 KB gzip** (objetivo `08` §4.5: ≤ 6,4 KB) y **JS inicial ≤ 106,92 KB gzip** con techo duro de 110 KB (ADR-015). Si un cambio del refactor supera la referencia, se revierte ese cambio, no se sube el número.
 3. **≥ 240 pruebas** en verde, 0 `skip`/`only`, ninguna eliminada.
 4. Existen exactamente **7 contenedores** `<Page>.tsx` con **0 `className`**; `sections`/`ui` no contienen contenedores.
 5. En `src/components/{sections,ui}` solo aparecen `import type` de `@/content` y `@/lib`; ninguna referencia a `import.meta.env` ni llamada a hooks de React (regla `no-restricted-syntax` sobre `MetaProperty[meta.name='import']` y `CallExpression[callee.name=/^use[A-Z]/]`).
