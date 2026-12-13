@@ -3,6 +3,7 @@
 **Rama:** `feat/presentational-container`
 **Commits verificados:** `c43b1a8` (corte de páginas + regla ESLint + limpieza de CSS) y **`073023f`** (HEAD al cerrar este informe: primitivas `Pill`/`SectionHeader`, frontera completa en ESLint, test de arquitectura, `@source` acotado y rebaseline de CSS)
 **Base de comparación:** `647dd39` (`feat/content`; `30b5c7b` solo añade documentación, mismo código)
+**Cierre:** re-verificado en **`88da2b1`** — ver **§12** (nota de cierre, QA-RF-06 resuelto y veredicto final).
 **Fecha:** 2026-12-13 · **Autor:** `qa`
 **Referencias:** `docs/requirements/07-arquitectura-componentes.md` (AC-ARQ-01…17), `docs/architecture/04-adrs.md` (ADR-016), `docs/design/08-optimizacion-estilos.md` (§3–§5)
 
@@ -17,6 +18,8 @@
 > No hay defectos **blocker** ni **high**. Quedan **un defecto medium** (pérdida del elemento semántico `<header>` en dos rutas, trivial de corregir) y **cuatro low**, más desviaciones documentales que impiden firmar el cierre completo de AC-ARQ: duplicación de cadenas aún no eliminada (AC-ARQ-04/13), `ContactPage` sin separar, contrato de las primitivas distinto de `08` §3.3/§3.5, limpieza de CSS parcial y AC-ARQ-17 pendiente.
 
 **Qué NO cubre este veredicto:** Lighthouse y Core Web Vitals de campo, navegadores distintos de Chromium, capturas PNG comparadas y la impresión en PDF (ver §8). Tampoco certifica cambios posteriores a `073023f`.
+
+> **Actualización de cierre (`88da2b1`).** La verificación se repitió sobre el HEAD final: **QA-RF-06 queda RESUELTO** (`/proyectos/` y `/servicios/` vuelven a emitir `<header>` con su `H1`; axe 0/20; textos y metadatos idénticos). Aparece un residuo low (QA-RF-07: `<div>` interno y caja del `<header>` a ancho completo, sin impacto medido). El **veredicto final y las cifras definitivas están en §12**; las secciones 1–11 se conservan como histórico de la verificación sobre `073023f`.
 
 ---
 
@@ -365,3 +368,97 @@ node docs\qa\tools\route-probe.mjs   http://127.0.0.1:4176 http://127.0.0.1:4173
 ```
 
 Los scripts de `docs\qa\tools\` se conservan como evidencia reproducible (no son código de producción); el artefacto temporal `.qa-base\` se elimina al cerrar el informe.
+
+---
+
+## 12. Nota de cierre — HEAD `88da2b1` (2026-12-13)
+
+**Motivo.** Cerrar la reserva de este informe: la verificación anterior se ancló a `073023f` y no cubría `f81e945` (`fix(ui): restore header semantics…`), `f381a83` (docs), `dfdb8ce` (informes) ni `88da2b1` (cierre de revisión). Esta nota re-ejecuta el método sobre el HEAD final y **actualiza el veredicto**.
+
+**Artefacto verificado.** `npm run ci` de `88da2b1`: `style-Bbbsv3Mg.css`, `app-Crp1ghdY.js`, `vendor-react-BAaUiNXp.js`, `SectionHeader-DKURAhrz.js`, `theme-init.js`. Base: build de `647dd39` (`style-QIC-l8IF.css`, `app-DjzIPQyh.js`).
+
+### 12.1 Pipeline
+
+| Paso | Resultado |
+|---|---|
+| `typecheck` · `lint` · `content:check` | ✅ · ✅ · ✅ (`2 proyectos, 4 servicios, 6 rutas`) |
+| `test` | ✅ **240/240** en 20 archivos |
+| `build` + `postbuild` | ✅ 3 hashes CSP, `404.html`, `version.json` |
+| `sitemap` · `verify:build` | ✅ 8 URLs · ✅ **9 páginas** |
+| `smoke` | ✅ **13/13** |
+
+### 12.2 DOM de `/proyectos/` y `/servicios/` (tarea 1)
+
+Comprobado sobre `dist/`:
+
+- `/proyectos/` y `/servicios/`: **2 elementos `<header>`** (cabecera del sitio + cabecera de página), como en la base. Antes de `f81e945` solo había 1.
+- La cabecera de página contiene el `H1`: `<header class="flex flex-wrap items-end justify-between gap-4"><div class="max-w-2xl"><p>Trabajo</p><h1>Proyectos</h1><p>…</p></div></header>`.
+- Comparación normalizada contra `647dd39`: **el `<header>` vuelve a existir** y la secuencia semántica que enumera AC-ARQ-05 (`header`, `main`, `footer`, `section`, `article`, `h1`, `h2`, `h3`, `ul`, `ol`, `li`, `nav`, `form`, `label`, `input`) es idéntica.
+- Queda **un `<div class="max-w-2xl">` adicional** dentro del `<header>` respecto de la base (la base no tenía ningún hijo contenedor). No es un elemento semántico ni lleva `role`/`aria-*`, así que no incumple la lista de AC-ARQ-05, pero impide que el DOM sea estructuralmente idéntico (QA-RF-07, low).
+- Textos (carácter por carácter), `h1` único, `title`, `description`, `og:*`, `twitter:*`, canonical, `lang`, `noindex` y JSON-LD: **idénticos**.
+
+Resultado de la comparación de los 10 documentos:
+
+| Documento | Resultado |
+|---|---|
+| `index.html`, los 2 casos de estudio, `sobre-mi`, `contacto`, `contacto/gracias`, `privacidad`, `404` | **IDENTICAL** |
+| `proyectos/index.html`, `servicios/index.html` | **DIFF** por el `<div>` interno del `SectionHeader` (QA-RF-07); semántica, texto y metadatos idénticos |
+
+### 12.3 Regresión de muestra, geometría y accesibilidad (tarea 2)
+
+| Comprobación | Resultado |
+|---|---|
+| DOM de `/` (home), `/contacto/`, `404.html` | **IDÉNTICOS** a la base (no solo la muestra: 8 de 10 documentos completos) |
+| Geometría, 46 combinaciones (10 documentos × 2 temas × 320/1440; inicio a 5 anchos) | 28 idénticas; 10 con **0,02 px** en el enlace «Ver los N proyectos →» (QA-RF-03, sin cambios); 8 con **+1 elemento** en las dos rutas del `SectionHeader` |
+| Sonda puntual `/proyectos/`, `/servicios/` | A 320 px **idéntica**; a 1440 px el **bloque de texto** (`h1`, párrafos) es idéntico y la **caja del `<header>`** pasa de 672 a 960 px de ancho (contenedor transparente, sin fondo ni borde) |
+| `/`, `/contacto/`, `404.html` a 320 y 1440 px | **IDÉNTICOS** |
+| Desbordamientos horizontales | **0** |
+| axe (10 rutas × 2 temas) | **0 violaciones** en 20 auditorías |
+| Consola / red | 0 errores, 0 peticiones fallidas |
+| Lighthouse | ⏳ **no ejecutado**: `lighthouse` no está instalado ni en caché y no se añaden dependencias |
+| Teclado (skip link, foco, menú móvil, Escape) | No re-ejecutado: `Header.tsx` no cambia desde `647dd39` y el DOM de `/` es idéntico, por lo que el resultado de §4.8 se mantiene |
+
+### 12.4 Presupuestos
+
+| Artefacto | Base `647dd39` | HEAD `88da2b1` | Δ |
+|---|---:|---:|---:|
+| CSS (un archivo, zlib-9) | 7,04 KB | **6,98 KB** | −0,06 |
+| JS inicio **incluyendo** `theme-init.js` | 105,90 KB | **106,15 KB** | +0,25 |
+| JS inicio **sin** `theme-init.js` | 105,55 KB | **105,81 KB** | +0,26 |
+| `app-*.js` | 10,16 | 10,41 | +0,25 |
+| `vendor-react-*.js` | 95,39 | 95,39 | 0 |
+| Chunk `SectionHeader` | — | 0,44 | — |
+
+La cifra de 105,81 KB del estado declarado se reproduce exactamente al excluir `theme-init.js`: **ambas mediciones son correctas, miden conjuntos distintos**. Se sugiere fijar en `D-34`/`D-35` el conjunto y el comando (incluye/no incluye `theme-init.js`) para que no circulen dos cifras.
+
+### 12.5 QA-RF-06: **RESUELTO**
+
+| Criterio | Resultado |
+|---|---|
+| Cada página emite su `<header>` de encabezado | ✅ `/proyectos/` y `/servicios/` pasan de 1 a **2** `<header>` (recuento sobre `dist/`) |
+| La cabecera contiene el `H1` | ✅ `<header><div class="max-w-2xl"><p>Trabajo</p><h1>Proyectos</h1>…` |
+| Textos y metadatos idénticos | ✅ |
+| axe | ✅ 0 violaciones en 20 auditorías |
+| Geometría del contenido visible | ✅ `h1` y párrafos con la misma caja; 0 desbordamientos |
+| AC-ARQ-05 | ✅ (secuencia semántica enumerada idéntica) — con la reserva de QA-RF-07 |
+
+**Residual (nuevo, low): QA-RF-07.** El `<div>` interno que envuelve título y entradilla no existía en la base y la caja del `<header>` ocupa todo el ancho del contenedor a ≥768 px (960 px frente a 672 px), aunque el texto sigue limitado a 42 rem y el `header` no pinta nada. Sin impacto medido; se registra porque (a) el DOM no es estructuralmente idéntico y (b) una `action` futura se alinearía al borde del contenedor y no al del bloque de texto. Cerrarlo es opcional: `max-w-2xl` en el `header` o un `Fragment` en lugar del `div` cuando no hay `action`.
+
+### 12.6 Otros cambios posteriores a `073023f` (verificados)
+
+| Cambio | Efecto medido |
+|---|---|
+| `SectionHeader` con tipografía por defecto (`defaults: Record<level, …>`, sin `titleClassName`) | La cadena del H1 baja de **7 a 6** apariciones (1 en la primitiva + 5 en las rutas no migradas); el *eyebrow* sigue ×9 |
+| `Pill` con variantes completas (`Record`) | `border`/`color` de la variante ya no compiten con el `base`; `tech` reproduce la cadena original; `accent` sigue sin consumidor |
+| `architecture.test.ts` ampliado | 240 pruebas en 20 archivos; el test de frontera pasa |
+| Docs de arquitectura alineados | `01-stack`, `04-adrs` y `05-plan-implementacion` actualizados en `f381a83`; D-35 con el techo de CSS |
+
+### 12.7 Veredicto final
+
+> ### APROBADO CON OBSERVACIONES
+>
+> **Sin defectos blocker, high ni medium.** QA-RF-06 queda **RESUELTO** en `88da2b1` (semántica restaurada, axe 0/20, textos y metadatos idénticos). Queda **un defecto low nuevo** (QA-RF-07: `<div>` interno y ancho de la caja del `<header>`, sin impacto medido) y los **low preexistentes** QA-RF-01…04, más las desviaciones documentales D-02 (ContactPage), D-04 (primitivas restantes), D-05 (limpieza CSS parcial), D-06 (copy en el contenedor) y D-07 (AC-ARQ-17), que siguen abiertas y son decisión de `lead`/`arquitecto`.
+>
+> Cobertura de AC-ARQ en `88da2b1`: **AC-ARQ-01/02/03/05/06/07/08/09/12/14/15/16 cumplidos**; **AC-ARQ-04/13 parciales** (existen `Pill` y `SectionHeader`; faltan `Card`, `Section`, `Field` y la deduplicación de la cadena del H1 no se completa); **AC-ARQ-10 ⏳** (Lighthouse no ejecutable aquí); **AC-ARQ-17 ➖** (documental).
+
+**No verificado en esta nota:** Lighthouse/CWV de campo, Firefox/WebKit/iOS, capturas PNG comparadas, PDF de impresión y teclado re-ejecutado. Nada de ello bloquea el cierre por lo ya medido, pero ninguna de esas casillas puede firmarse.
