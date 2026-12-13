@@ -65,10 +65,11 @@ El artefacto es **el contenido completo de `dist/`**, incluidos archivos con pun
 
 ```text
 public_html/
-├─ .htaccess                 # copia exacta de deploy/.htaccess (con dominio resuelto)
+├─ .htaccess                 # deploy/.htaccess + dominio resuelto + hashes CSP del build
 ├─ index.html                # /
 ├─ 404.html                  # ErrorDocument 404
 ├─ robots.txt  sitemap.xml  site.webmanifest  favicon.svg  theme-init.js
+├─ version.json              # versión del release (VITE_APP_VERSION o package.json)
 ├─ proyectos/index.html  proyectos/<slug>/index.html
 ├─ sobre-mi/  servicios/  contacto/  contacto/gracias/  privacidad/
 ├─ assets/<hash>.js|.css|.woff2     # inmutables
@@ -167,7 +168,7 @@ Consecuencias operativas:
 | Clave | Valor | Motivo |
 |---|---|---|
 | `installCommand` | `npm ci` | instalación reproducible desde el lockfile |
-| `functions["api/**/*.ts"].maxDuration` | `10` | el handler responde 503 antes del límite de plataforma (§7.2 del contrato) |
+| `functions["api/**/*.ts"].maxDuration` | `10` | techo de plataforma; el handler aplica deadlines internos por ruta (contacto 9 s, health 2 s, cron 8 s) y responde `503` antes del límite (`03-contratos-api.md` §7.2) |
 | `functions["api/**/*.ts"].memory` | `512` MB | suficiente para Zod + driver HTTP |
 | `crons` | `0 4 * * *` → `/api/cron/maintenance` | purga diaria de retención |
 | `headers` | `nosniff`, `no-referrer`, `X-Frame-Options: DENY`, `default-src 'none'`, HSTS, `Cache-Control: no-store` | el API nunca se cachea ni se enmarca |
@@ -197,14 +198,14 @@ El despliegue de funciones lo ejecuta el `lead` (o el autor) con aprobación; es
 
 ### 4.3 Superficie expuesta
 
-| Ruta | Métodos | Auth | Cache |
+| Ruta | Métodos | Auth | Límite / cache |
 |---|---|---|---|
-| `/api/contact` | `POST`, `OPTIONS` | origen + rate limit | `no-store` |
-| `/api/health` | `GET`, `HEAD` | ninguna | `no-store` |
+| `/api/contact` | `POST`, `OPTIONS` | origen + rate limit (IP 5/10 min, email 3/h) | `no-store` |
+| `/api/health` | `GET`, `HEAD` | ninguna | 60/min por IP; `no-store` |
 | `/api/cron/maintenance` | `GET` | `Authorization: Bearer [CRON_SECRET]` | `no-store` |
-| cualquier otra | — | — | 404 `not_found` |
+| cualquier otra bajo `/api/` | — | — | catch-all: 404 `not_found` |
 
-No hay rutas de lectura de mensajes, ni auth de usuario, ni panel (REQ-18 fuera de alcance).
+No hay rutas de lectura de mensajes, ni auth de usuario, ni panel (REQ-18 fuera de alcance). El monitor externo consulta `/api/health` cada 5 min (12/h), muy por debajo del límite.
 
 ### 4.4 Límites de Vercel Hobby relevantes
 
@@ -298,7 +299,7 @@ Prohibido el prefijo `VITE_` para cualquier valor sensible: Vite lo incrusta en 
 | `EMAIL_DRIVER` | no | `resend` en producción, `log` en local |
 | `APP_VERSION` | no | versión publicada; se devuelve en `/api/health` (`0.0.0` si falta) |
 
-> Son **10** variables en producción. Si falta una obligatoria, `/api/contact` y `/api/health` responden `503` sin revelar cuál falta (sólo log `request.bootstrap_failed`). Detalle por variable: `api/README.md`.
+> Son **10** variables obligatorias en producción, más `POLICY_VERSION` **opcional** (si se define, el `policyVersion` recibido debe coincidir exactamente; ver `api/README.md`). Si falta una obligatoria, `/api/contact` y `/api/health` responden `503` sin revelar cuál falta (sólo log `request.bootstrap_failed`).
 
 ### 7.3 Mantenimiento (local, nunca en CI)
 

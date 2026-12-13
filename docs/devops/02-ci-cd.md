@@ -54,7 +54,7 @@ Archivo: `.github/workflows/ci.yml`. Job principal `quality`:
 | 2 | Tipos | `npm run typecheck` | `tsc --noEmit` en app y node | error de tipos (rompe el build igual, pero aquí se identifica solo) |
 | 3 | Lint | `npm run lint` | ESLint 9 + reglas de límites entre módulos (`src` ↔ `api` ↔ `shared`) | import cruzado, `no-console`, hook mal usado |
 | 4 | Contenido | `npm run content:check` | Zod del contenido, longitudes SEO, slugs únicos, `[PENDIENTE]` tolerable en dev | contenido inválido (debe romperse en CI, no en producción) |
-| 5 | Pruebas | `npm run test` | Vitest: unidad, contrato Zod, axe de componentes (189 pruebas en 15 archivos) | regresión funcional o de accesibilidad |
+| 5 | Pruebas | `npm run test` | Vitest: unidad, contrato Zod, axe de componentes (235 pruebas en 19 archivos) | regresión funcional o de accesibilidad |
 | 6 | Build | `npm run build` | SSG → `dist/` con un HTML por ruta; el `postbuild` normaliza títulos, resuelve el dominio, **inyecta los hashes CSP**, copia `.htaccess` y genera `404.html` | fallo de prerender, import roto, error de plantilla, falta de scripts inline o marcador `[DOMINIO]` sin resolver |
 | 7 | Sitemap | `npm run sitemap` | `dist/sitemap.xml` y `dist/robots.txt` desde el manifiesto | sitemap desincronizado de las rutas |
 | 8 | Gates del artefacto | `npm run verify:build` | 1 HTML por ruta; **un solo `<title>` y una sola meta description** con longitudes; `lang`; canonical; OG; JSON-LD `Person`; sitemap/robots; 404; `.htaccess` con `ErrorDocument`/CSP/HSTS/nosniff; **cobertura de los hashes de cada script inline** y ausencia de `unsafe-inline` en `script-src`; escaneo de secretos | artefacto no publicable |

@@ -14,14 +14,15 @@ Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.** Lo mar
 
 | Área | Estado | Evidencia / detalle |
 |---|---|---|
-| Código de aplicación (`src/`, `api/`, `shared/`) | ✅ implementado | `npm run ci` completo en verde (reportado por `lead`); **189 tests / 15 archivos** ejecutados aquí |
+| Código de aplicación (`src/`, `api/`, `shared/`) | ✅ implementado | `npm run ci` completo en verde (reportado por `lead`); **235 tests / 19 archivos** ejecutados aquí |
 | Validación de contenido | ✅ existe | `npm run content:check` → `OK — 2 proyectos, 4 servicios, 6 rutas` |
 | Gates del artefacto (`scripts/verify-build.ts`) | ✅ ampliado | un único `<title>` y una única meta description, `lang="es-CO"`, canonical, OG, JSON-LD `Person`, sitemap, 404, `.htaccess` con `ErrorDocument`, CSP/HSTS/nosniff y **cobertura de los hashes SHA-256 de los scripts inline**; `verify:build OK — 9 páginas` |
 | SSG | ✅ 9 páginas + `404.html` | 10 archivos HTML en `dist/` |
 | `postbuild` | ✅ resuelve dominio y CSP | resuelve `[DOMINIO]` desde `SITE_DOMAIN` o `VITE_SITE_URL`, inyecta los hashes SHA-256 en `script-src`, copia `.htaccess`, genera `404.html` y elimina `/404/` |
-| Hashes CSP | ✅ por build, no versionados | 10 hashes en el `.htaccess` del artefacto; `deploy/.htaccess` mantiene `script-src 'self'` como plantilla |
+| Hashes CSP | ✅ por build, no versionados | hashes SHA-256 por script inline en el `.htaccess` del artefacto (**3** en el build revisado); `deploy/.htaccess` mantiene `script-src 'self'` como plantilla |
 | `beasties` (critical CSS inline) | ✅ desactivado | el HTML generado no contiene `<style>`: `style-src 'self'` se cumple |
 | Fuentes | ✅ subset latin único | 1 `preload` de `woff2` por página (48 KB según `lead`) |
+| JS inicial por ruta | ✅ medido | **≈105,5 KB gzip** ≤ 110 KB (ADR-015): `vendor-react` 95,5 + `app` 10,0; `ContactPage` 5,4; resto ≤ 1,3 |
 | Smoke local del artefacto | ✅ | `npm run smoke` → **13 comprobaciones OK**, incluido 404 real (`scripts/serve-dist.ts` + `scripts/smoke.ts`) |
 | Lighthouse (navegador real) | ✅ reportado | 1,00 en accesibilidad, buenas prácticas y SEO en las 9 rutas (no reproducido en esta revisión) |
 | Workflow de CI | ✅ escrito | `.github/workflows/ci.yml` (Node 22, cache npm, concurrency, sin deploy) |
@@ -57,7 +58,7 @@ Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.** Lo mar
 - [x] `npm run typecheck` en verde.
 - [x] `npm run lint` en verde.
 - [ ] `npm run content:check` con `STRICT_CONTENT=1` — **falla hoy** por los 34 `[PENDIENTE]` (pasa con `0`).
-- [x] `npm run test` en verde (189 tests, 15 archivos).
+- [x] `npm run test` en verde (235 tests, 19 archivos).
 - [x] `npm run build` en verde (`dist/` con 9 páginas + `404.html`; `postbuild` informa dominio y nº de hashes).
 - [x] `npm run sitemap` en verde (8 URLs).
 - [x] `npm run verify:build` en verde (9 páginas, hashes CSP cubiertos).
@@ -65,7 +66,9 @@ Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.** Lo mar
 - [ ] Job `audit` revisado (vulnerabilidades evaluadas; sin altas explotables en runtime).
 - [ ] Sin secretos comiteados (`git log -p` revisado en los archivos tocados).
 
-> Evidencia de esta revisión (2026-12-13, rama `feat/portfolio-mvp`): `content:check OK — 2 proyectos, 4 servicios, 6 rutas`; `Test Files 15 passed / Tests 189 passed`; `postbuild: dominio example.com, 10 hashes CSP`; `verify:build OK — 9 páginas`; `smoke OK — 13 comprobaciones`.
+> Evidencia verificada en esta revisión (2026-12-13, rama `feat/portfolio-mvp`): `content:check OK — 2 proyectos, 4 servicios, 6 rutas`; `Test Files 19 passed / Tests 235 passed`; `npm run build` + `postbuild` (dominio `example.com`, 3 hashes CSP, `version.json` 0.1.0); `npm run sitemap` (8 URLs); `npm run verify:build OK — 9 páginas`; JS inicial **105,6 KB gzip** (`vendor-react` 95,5 + `app` 10,0).
+>
+> El **número de hashes CSP cambia con el contenido** (10 en una revisión anterior, 3 tras los últimos cambios en `Seo.tsx`): no es un valor fijo ni se versiona; lo que importa es que `verify:build` compruebe la cobertura. El smoke de 13 comprobaciones se verificó en la revisión previa: repetirlo tras los cambios de contenido.
 
 ## 4. B · Contenido
 
@@ -85,12 +88,24 @@ Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.** Lo mar
 - [x] Un `index.html` por ruta del manifiesto, ninguno extra (9 páginas + `404.html`).
 - [x] `dist/.htaccess` presente, con dominio resuelto (`[DOMINIO]` → 0 ocurrencias).
 - [x] `dist/.htaccess` contiene `DirectoryIndex index.html`, `Options -MultiViews`, `ErrorDocument 404`, HSTS, CSP, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
-- [x] `script-src` incluye los hashes SHA-256 de los scripts inline del build y **no** contiene `unsafe-inline` (10 hashes; cobertura comprobada por `verify:build`).
+- [x] `script-src` incluye los hashes SHA-256 de los scripts inline **del build actual** y **no** contiene `unsafe-inline` (3 hashes en el artefacto revisado; cobertura comprobada por `verify:build`).
 - [x] Ningún `<style>` inline en el HTML (CSS externo único).
 - [x] Ningún HTML/JS con patrones de secreto (`postgres://`, `sk_`, `re_`, `DATABASE_URL`) — `verify:build` en verde.
-- [ ] Peso del inicio ≤ 600 KB; JS inicial ≤ 95 KB gzip; CSS ≤ 20 KB gzip (Lighthouse 1,00 reportado; medir y anotar cifras).
+- [x] **JS inicial medido ≤ 110 KB gzip** por ruta (presupuesto ADR-015): hoy **≈105,5 KB** (`vendor-react` 95,5 + `app` 10,0; 105,4–105,6 según nivel de gzip), 4,5 KB de margen. No existe gate automático en CI: se mide en cada release con el comando de abajo y se anota.
+- [ ] Peso total del inicio ≤ 600 KB y CSS ≤ 20 KB gzip (presupuestos sin cambios; medir en el navegador y anotar cifras). Lighthouse 1,00 está reportado, no reproducido aquí.
 - [x] Sólo se precarga una fuente `woff2` del subset latino (48 KB).
+- [x] `dist/version.json` existe y su `version` coincide con `VITE_APP_VERSION` (o `package.json`): hoy `0.1.0`.
 - [ ] Artefacto comprimido y guardado como `release-<YYYYMMDD-HHMM>.zip`.
+
+**Medición del JS inicial** (manual, no hay gate de CI para esto). Suma los `.js` que el inicio carga en su primera visita (los referenciados en `dist/index.html`), con gzip real:
+
+```powershell
+node -e "const fs=require('fs'),z=require('zlib');const html=fs.readFileSync('dist/index.html','utf8');const files=[...new Set([...html.matchAll(/\/assets\/([\w.-]+\.js)/g)].map(m=>'dist/assets/'+m[1]))];let total=0;for(const f of files){const g=z.gzipSync(fs.readFileSync(f)).length;total+=g;console.log((g/1024).toFixed(1).padStart(6),'KB gz',f)}console.log('TOTAL inicial:',(total/1024).toFixed(1),'KB gzip')"
+```
+
+- Referencia vigente: **110 KB gzip por ruta** (ADR-015, `docs/architecture/01-stack.md` §10.1.1). Medición del 2026-12-13: **105,5 KB** en el inicio (el comando, con el nivel de gzip por defecto de `zlib`, imprime `105.6`; con nivel 9, `105.4`).
+- Comparar con la medición de la release anterior; si se acerca a 110 KB, la siguiente dependencia de runtime exige decisión del `arquitecto`.
+- Alternativa aproximada en PowerShell: `Get-ChildItem dist/assets -Filter *.js | Measure-Object Length -Sum` (peso **sin comprimir**; no sirve para el presupuesto).
 
 ## 6. D · Hosting, DNS y TLS
 
@@ -128,7 +143,7 @@ Resumen honesto de qué está listo y qué no. **Nada se ha desplegado.** Lo mar
 
 - [ ] `api/` y `shared/` desplegados desde el mismo commit.
 - [ ] Node.js 22.x configurado en el proyecto.
-- [ ] Variables de entorno completas (**10**, ver `api/README.md`): `DATABASE_URL`, `IP_HASH_PEPPER`, `ALLOWED_ORIGINS`, `CRON_SECRET`, `RESEND_API_KEY`, `CONTACT_FROM_EMAIL`, `CONTACT_FROM_NAME`, `CONTACT_TO_EMAIL`, `EMAIL_DRIVER=resend`, `APP_VERSION`.
+- [ ] Variables de entorno completas (**10 obligatorias**, ver `api/README.md`): `DATABASE_URL`, `IP_HASH_PEPPER`, `ALLOWED_ORIGINS`, `CRON_SECRET`, `RESEND_API_KEY`, `CONTACT_FROM_EMAIL`, `CONTACT_FROM_NAME`, `CONTACT_TO_EMAIL`, `EMAIL_DRIVER=resend`, `APP_VERSION`. Opcional: `POLICY_VERSION` (si se define, debe coincidir con el del formulario).
 - [ ] `APP_VERSION` coincide con la versión publicada y con lo que muestra `/api/health`.
 - [ ] `CRON_SECRET` presente; cron de Vercel programado a las 04:00 UTC.
 - [ ] `GET /api/health` → **200** con `db: up` y `email: configured` (verificado para este release, no sólo existente).

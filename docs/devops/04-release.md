@@ -275,6 +275,9 @@ curl.exe -sSI https://[DOMINIO]/cv/<archivo>.pdf | Select-String -Pattern "x-rob
 # compresión (si el host la ofrece)
 curl.exe -sSI --compressed -H "Accept-Encoding: gzip, br" https://[DOMINIO]/assets/<hash>.css | Select-String "content-encoding"
 # esperado: gzip o br (si no aparece, el host no comprime: documentarlo, no es bloqueante)
+
+# versión publicada (debe coincidir con APP_VERSION de /api/health)
+curl.exe -sS https://[DOMINIO]/version.json
 ```
 
 ### 8.2 API
