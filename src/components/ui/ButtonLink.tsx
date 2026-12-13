@@ -5,9 +5,9 @@ type Variant = 'primary' | 'secondary'
 
 const classes: Record<Variant, string> = {
   primary:
-    'inline-flex items-center justify-center gap-2 rounded-[2px] bg-accent px-5 py-3 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover',
+    'lift inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-accent px-5 py-3 text-sm font-semibold text-on-accent no-underline hover:bg-accent-hover active:translate-y-px',
   secondary:
-    'inline-flex items-center justify-center gap-2 rounded-[2px] border border-line-strong px-5 py-3 text-sm font-semibold text-ink transition-colors hover:border-ink',
+    'lift inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line-strong px-5 py-3 text-sm font-semibold text-ink no-underline hover:bg-surface hover:border-ink active:translate-y-px',
 }
 
 interface ButtonLinkProps {
